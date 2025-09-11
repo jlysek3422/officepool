@@ -41,9 +41,32 @@ class SimpleNFLScraper:
         chrome_options.add_experimental_option('useAutomationExtension', False)
         
         try:
-            # Try different Chrome paths for different environments
-            if os.path.exists('/usr/bin/chromium-browser'):
-                # Railway/Linux
+            # Check for Railway/Nix environment paths first
+            if os.path.exists('/nix/store'):
+                # Railway with Nix packages
+                chrome_bin = None
+                driver_bin = None
+                
+                # Find chromium in nix store
+                for root, dirs, files in os.walk('/nix/store'):
+                    if 'chromium' in root and 'bin/chromium' in root:
+                        chrome_bin = os.path.join(root, 'chromium')
+                        break
+                
+                # Find chromedriver in nix store  
+                for root, dirs, files in os.walk('/nix/store'):
+                    if 'chromedriver' in files:
+                        driver_bin = os.path.join(root, 'chromedriver')
+                        break
+                
+                if chrome_bin and driver_bin:
+                    chrome_options.binary_location = chrome_bin
+                    service = Service(driver_bin)
+                else:
+                    raise Exception("Chrome/ChromeDriver not found in Nix store")
+                    
+            elif os.path.exists('/usr/bin/chromium-browser'):
+                # Standard Linux
                 chrome_options.binary_location = '/usr/bin/chromium-browser'
                 service = Service('/usr/bin/chromedriver')
             elif os.path.exists('/usr/bin/google-chrome'):
