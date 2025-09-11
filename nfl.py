@@ -2,11 +2,13 @@
 import pandas as pd
 import time
 import logging
+import os
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.chrome.service import Service
 
 try:
     from config import PARTICIPANTS
@@ -34,9 +36,29 @@ class SimpleNFLScraper:
         chrome_options.add_argument('--disable-gpu')
         chrome_options.add_argument('--window-size=1920,1080')
         chrome_options.add_argument('--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebDriver/537.36')
+        chrome_options.add_argument('--disable-blink-features=AutomationControlled')
+        chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
+        chrome_options.add_experimental_option('useAutomationExtension', False)
         
         try:
-            self.driver = webdriver.Chrome(options=chrome_options)
+            # Try different Chrome paths for different environments
+            if os.path.exists('/usr/bin/chromium-browser'):
+                # Railway/Linux
+                chrome_options.binary_location = '/usr/bin/chromium-browser'
+                service = Service('/usr/bin/chromedriver')
+            elif os.path.exists('/usr/bin/google-chrome'):
+                # Alternative Linux path
+                chrome_options.binary_location = '/usr/bin/google-chrome'
+                service = Service('/usr/bin/chromedriver')
+            else:
+                # Local/Mac - let selenium find Chrome
+                service = None
+            
+            if service:
+                self.driver = webdriver.Chrome(service=service, options=chrome_options)
+            else:
+                self.driver = webdriver.Chrome(options=chrome_options)
+                
             logger.info("Chrome driver setup successful")
             return True
         except Exception as e:
