@@ -1,43 +1,32 @@
-# app.py - Simplified Flask backend for NFL Office Pool
+# app.py - Flask backend for NFL Office Pool
 from flask import Flask, render_template, request, jsonify, send_from_directory
 import json
 import os
 from datetime import datetime
+import pandas as pd
+
+# Import your existing modules
+try:
+    from nfl import SimpleNFLScraper  # Import from your nfl.py file
+    from processor import PicksProcessor
+    from calc import get_next_game_week
+    from config import PARTICIPANTS
+except ImportError:
+    print("Warning: Some modules not found. Using defaults.")
+    PARTICIPANTS = ['Jarrett', 'Connor', 'Dad']
+    def get_next_game_week():
+        return 1
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your-secret-key-here'
+app.config['SECRET_KEY'] = 'test'
 
-# Participants in your pool
-PARTICIPANTS = ['Jarrett', 'Connor', 'Dad']
-
-# Data storage
+# Data storage (in production, use a proper database)
 DATA_DIR = 'data'
 PICKS_FILE = os.path.join(DATA_DIR, 'current_picks.json')
 GAMES_FILE = os.path.join(DATA_DIR, 'current_games.json')
-RESULTS_FILE = os.path.join(DATA_DIR, 'results.json')
 
 # Ensure data directory exists
 os.makedirs(DATA_DIR, exist_ok=True)
-
-# Sample games data (you can update this manually each week)
-SAMPLE_GAMES = [
-    {"id": 1, "away": "Cowboys", "home": "Eagles", "awayProb": "68.9%", "homeProb": "31.1%", "date": "Sunday 9/8"},
-    {"id": 2, "away": "Chiefs", "home": "Chargers", "awayProb": "39.2%", "homeProb": "60.8%", "date": "Sunday 9/8"},
-    {"id": 3, "away": "Bengals", "home": "Browns", "awayProb": "60.0%", "homeProb": "40.0%", "date": "Sunday 9/8"},
-    {"id": 4, "away": "Giants", "home": "Commanders", "awayProb": "50.0%", "homeProb": "50.0%", "date": "Sunday 9/8"},
-    {"id": 5, "away": "Cardinals", "home": "Saints", "awayProb": "57.1%", "homeProb": "42.9%", "date": "Sunday 9/8"},
-    {"id": 6, "away": "Steelers", "home": "Jets", "awayProb": "60.9%", "homeProb": "39.1%", "date": "Sunday 9/8"},
-    {"id": 7, "away": "Buccaneers", "home": "Falcons", "awayProb": "50.0%", "homeProb": "50.0%", "date": "Sunday 9/8"},
-    {"id": 8, "away": "Dolphins", "home": "Colts", "awayProb": "37.9%", "homeProb": "62.1%", "date": "Sunday 9/8"},
-    {"id": 9, "away": "Panthers", "home": "Jaguars", "awayProb": "41.7%", "homeProb": "58.3%", "date": "Sunday 9/8"},
-    {"id": 10, "away": "Raiders", "home": "Patriots", "awayProb": "40.9%", "homeProb": "59.1%", "date": "Sunday 9/8"},
-    {"id": 11, "away": "Titans", "home": "Broncos", "awayProb": "64.2%", "homeProb": "35.8%", "date": "Sunday 9/8"},
-    {"id": 12, "away": "49ers", "home": "Seahawks", "awayProb": "45.6%", "homeProb": "54.4%", "date": "Sunday 9/8"},
-    {"id": 13, "away": "Lions", "home": "Packers", "awayProb": "55.5%", "homeProb": "44.5%", "date": "Sunday 9/8"},
-    {"id": 14, "away": "Texans", "home": "Rams", "awayProb": "48.5%", "homeProb": "51.5%", "date": "Sunday 9/8"},
-    {"id": 15, "away": "Ravens", "home": "Bills", "awayProb": "51.9%", "homeProb": "48.1%", "date": "Sunday 9/8"},
-    {"id": 16, "away": "Vikings", "home": "Bears", "awayProb": "52.0%", "homeProb": "48.0%", "date": "Sunday 9/8"}
-]
 
 @app.route('/')
 def index():
@@ -54,41 +43,46 @@ def get_games():
                 games_data = json.load(f)
                 return jsonify(games_data)
         
-        # If no cached games, use sample data
-        games_data = {
-            'week': 1,
-            'scraped_at': datetime.now().isoformat(),
-            'games': SAMPLE_GAMES
-        }
-        
-        # Cache the sample games
-        with open(GAMES_FILE, 'w') as f:
-            json.dump(games_data, f, indent=2)
-        
-        return jsonify(games_data)
+        # If no cached games, scrape new ones
+        return scrape_new_games()
     
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-@app.route('/api/update-games', methods=['POST'])
-def update_games():
-    """Manually update games data"""
+@app.route('/api/scrape-games', methods=['POST'])
+def scrape_new_games():
+    """Scrape fresh games from DraftKings"""
     try:
-        data = request.json
+        scraper = SimpleNFLScraper()  # Use your working scraper
+        df = scraper.scrape()
         
-        if 'games' not in data:
-            return jsonify({'error': 'No games data provided'}), 400
+        if df.empty:
+            return jsonify({'error': 'No games found'}), 404
         
+        # Convert to JSON format for frontend
+        games = []
+        for idx, row in df.iterrows():
+            game = {
+                'id': idx + 1,
+                'away': row['Away Team'],
+                'home': row['Home Team'],
+                'awayProb': row['Win Prob Away'],
+                'homeProb': row['Win Prob Home'],
+                'date': row['Date']
+            }
+            games.append(game)
+        
+        # Cache games
         games_data = {
-            'week': data.get('week', 1),
-            'updated_at': datetime.now().isoformat(),
-            'games': data['games']
+            'week': get_next_game_week(),
+            'scraped_at': datetime.now().isoformat(),
+            'games': games
         }
         
         with open(GAMES_FILE, 'w') as f:
             json.dump(games_data, f, indent=2)
         
-        return jsonify({'success': True, 'message': 'Games updated successfully'})
+        return jsonify(games_data)
     
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -115,7 +109,7 @@ def handle_picks():
             
             # Add metadata
             submission = {
-                'week': data.get('week', 1),
+                'week': get_next_game_week(),
                 'submitted_at': datetime.now().isoformat(),
                 'picks': data['picks'],
                 'games': data.get('games', [])
@@ -130,49 +124,79 @@ def handle_picks():
         except Exception as e:
             return jsonify({'error': str(e)}), 500
 
-@app.route('/api/results', methods=['GET', 'POST'])
-def handle_results():
-    """Get or save game results"""
-    
-    if request.method == 'GET':
-        # Return current results
-        if os.path.exists(RESULTS_FILE):
-            with open(RESULTS_FILE, 'r') as f:
-                return jsonify(json.load(f))
-        return jsonify({'results': {}})
-    
-    elif request.method == 'POST':
-        # Save results
-        try:
-            data = request.json
-            
-            # Add metadata
-            results_data = {
-                'week': data.get('week', 1),
-                'updated_at': datetime.now().isoformat(),
-                'results': data.get('results', {}),
-                'scores': data.get('scores', {})
+@app.route('/api/process-picks', methods=['POST'])
+def process_picks():
+    """Process picks to create team picks"""
+    try:
+        # Load current picks
+        if not os.path.exists(PICKS_FILE):
+            return jsonify({'error': 'No picks found'}), 404
+        
+        with open(PICKS_FILE, 'r') as f:
+            picks_data = json.load(f)
+        
+        # Convert to DataFrame format that processor expects
+        games_data = []
+        
+        for game in picks_data['games']:
+            game_row = {
+                'Game': f"{game['away']} @ {game['home']}",
+                'Date': game['date'],
+                'Away Team': game['away'],
+                'Home Team': game['home'],
+                'Win Prob Away': game['awayProb'],
+                'Win Prob Home': game['homeProb']
             }
             
-            # Save to file
-            with open(RESULTS_FILE, 'w') as f:
-                json.dump(results_data, f, indent=2)
+            # Add picks for each participant
+            for participant in PARTICIPANTS:
+                participant_picks = picks_data['picks'].get(participant, {})
+                game_pick = participant_picks.get(str(game['id']), {})
+                
+                game_row[f'{participant}_Pick'] = game_pick.get('team', '')
+                game_row[f'{participant}_Confidence'] = game_pick.get('confidence', '')
             
-            return jsonify({'success': True, 'message': 'Results saved successfully'})
+            games_data.append(game_row)
         
-        except Exception as e:
-            return jsonify({'error': str(e)}), 500
+        df = pd.DataFrame(games_data)
+        
+        # Process with your existing processor
+        processor = PicksProcessor(PARTICIPANTS)
+        
+        # Validate picks
+        errors = processor.validate_picks(df)
+        if errors:
+            return jsonify({'error': 'Validation failed', 'details': errors}), 400
+        
+        # Create team picks
+        team_picks_df = processor.create_team_picks(df, 'majority')
+        
+        # Save team picks
+        week_number = get_next_game_week()
+        filename = processor.save_team_picks(team_picks_df, week_number)
+        
+        # Generate report
+        report = processor.generate_weekly_report(team_picks_df, week_number=week_number)
+        
+        return jsonify({
+            'success': True,
+            'team_picks_file': filename,
+            'report': report,
+            'team_picks': team_picks_df.to_dict('records')
+        })
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/api/status')
 def get_status():
     """Get current status of picks and processing"""
     try:
         status = {
-            'week': 1,
+            'week': get_next_game_week(),
             'participants': PARTICIPANTS,
             'games_available': os.path.exists(GAMES_FILE),
             'picks_submitted': os.path.exists(PICKS_FILE),
-            'results_available': os.path.exists(RESULTS_FILE),
             'last_updated': None
         }
         
@@ -201,7 +225,7 @@ def get_status():
 
 @app.route('/admin')
 def admin():
-    """Simple admin interface"""
+    """Admin interface for managing the pool"""
     return '''
     <!DOCTYPE html>
     <html>
@@ -209,53 +233,136 @@ def admin():
         <title>NFL Pool Admin</title>
         <style>
             body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
-            .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; }
-            .btn { padding: 12px 24px; margin: 8px; background: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer; }
-            .status { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 15px 0; }
+            .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+            .btn { padding: 12px 24px; margin: 8px; background: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+            .btn:hover { background: #0056b3; }
+            .btn.success { background: #28a745; }
+            .btn.danger { background: #dc3545; }
+            .status { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 15px 0; border-left: 4px solid #007bff; }
+            .error { color: #dc3545; background: #f8d7da; border-color: #dc3545; }
+            .success { color: #155724; background: #d4edda; border-color: #28a745; }
             pre { background: #f8f9fa; padding: 15px; border-radius: 6px; overflow-x: auto; }
+            h1, h2, h3 { color: #333; }
+            .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin: 20px 0; }
+            .stat-card { background: #f8f9fa; padding: 20px; border-radius: 8px; text-align: center; }
+            .stat-number { font-size: 2em; font-weight: bold; color: #007bff; }
         </style>
     </head>
     <body>
         <div class="container">
-            <h1>NFL Office Pool Admin</h1>
+            <h1>🏈 NFL Office Pool Admin</h1>
+            
             <div class="status" id="status"></div>
-            <button class="btn" onclick="loadStatus()">Refresh Status</button>
-            <button class="btn" onclick="viewPicks()">View All Picks</button>
-            <button class="btn" onclick="viewResults()">View Results</button>
-            <div id="data-display"></div>
+            
+            <h3>Quick Actions:</h3>
+            <button class="btn" onclick="scrapeGames()">Scrape New Games</button>
+            <button class="btn success" onclick="processPicks()">Process Team Picks</button>
+            <button class="btn" onclick="downloadPicks()">Download Picks JSON</button>
+            <button class="btn danger" onclick="clearData()">Clear All Data</button>
+            
+            <div class="stats" id="stats-container"></div>
+            
+            <h3>System Status:</h3>
+            <div id="current-status"></div>
         </div>
         
         <script>
+            async function scrapeGames() {
+                showStatus('Scraping games from DraftKings...', 'info');
+                try {
+                    const response = await fetch('/api/scrape-games', { method: 'POST' });
+                    const data = await response.json();
+                    if (response.ok) {
+                        showStatus(`Successfully scraped ${data.games.length} games!`, 'success');
+                        loadStatus();
+                    } else {
+                        showStatus('Error: ' + data.error, 'error');
+                    }
+                } catch (error) {
+                    showStatus('Error: ' + error.message, 'error');
+                }
+            }
+            
+            async function processPicks() {
+                showStatus('Processing team picks...', 'info');
+                try {
+                    const response = await fetch('/api/process-picks', { method: 'POST' });
+                    const data = await response.json();
+                    if (response.ok) {
+                        showStatus(`Team picks processed! File: ${data.team_picks_file}`, 'success');
+                        console.log('Team picks:', data.team_picks);
+                        console.log('Report:', data.report);
+                    } else {
+                        showStatus('Error: ' + data.error, 'error');
+                        if (data.details) {
+                            console.error('Details:', data.details);
+                        }
+                    }
+                } catch (error) {
+                    showStatus('Error: ' + error.message, 'error');
+                }
+            }
+            
+            function downloadPicks() {
+                window.open('/api/picks', '_blank');
+            }
+            
+            async function clearData() {
+                if (confirm('Are you sure you want to clear all picks and games data?')) {
+                    showStatus('This feature needs to be implemented', 'error');
+                }
+            }
+            
+            function showStatus(message, type) {
+                const statusDiv = document.getElementById('status');
+                statusDiv.className = `status ${type}`;
+                statusDiv.innerHTML = message;
+            }
+            
             async function loadStatus() {
                 try {
                     const response = await fetch('/api/status');
                     const status = await response.json();
-                    document.getElementById('status').innerHTML = '<pre>' + JSON.stringify(status, null, 2) + '</pre>';
+                    
+                    // Update stats
+                    const statsContainer = document.getElementById('stats-container');
+                    let completionStats = '';
+                    if (status.completion) {
+                        Object.entries(status.completion).forEach(([player, stats]) => {
+                            completionStats += `
+                                <div class="stat-card">
+                                    <div class="stat-number">${stats.picks}</div>
+                                    <div>${player} Picks</div>
+                                </div>
+                            `;
+                        });
+                    }
+                    statsContainer.innerHTML = `
+                        <div class="stat-card">
+                            <div class="stat-number">${status.week}</div>
+                            <div>Current Week</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">${status.games_available ? '✅' : '❌'}</div>
+                            <div>Games Available</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">${status.picks_submitted ? '✅' : '❌'}</div>
+                            <div>Picks Submitted</div>
+                        </div>
+                        ${completionStats}
+                    `;
+                    
+                    // Update detailed status
+                    document.getElementById('current-status').innerHTML = `
+                        <pre>${JSON.stringify(status, null, 2)}</pre>
+                    `;
                 } catch (error) {
-                    document.getElementById('status').innerHTML = 'Error: ' + error.message;
+                    console.error('Error loading status:', error);
                 }
             }
             
-            async function viewPicks() {
-                try {
-                    const response = await fetch('/api/picks');
-                    const picks = await response.json();
-                    document.getElementById('data-display').innerHTML = '<h3>Current Picks:</h3><pre>' + JSON.stringify(picks, null, 2) + '</pre>';
-                } catch (error) {
-                    document.getElementById('data-display').innerHTML = 'Error: ' + error.message;
-                }
-            }
-            
-            async function viewResults() {
-                try {
-                    const response = await fetch('/api/results');
-                    const results = await response.json();
-                    document.getElementById('data-display').innerHTML = '<h3>Current Results:</h3><pre>' + JSON.stringify(results, null, 2) + '</pre>';
-                } catch (error) {
-                    document.getElementById('data-display').innerHTML = 'Error: ' + error.message;
-                }
-            }
-            
+            // Load status on page load
             loadStatus();
         </script>
     </body>
@@ -263,6 +370,6 @@ def admin():
     '''
 
 if __name__ == '__main__':
+    import os
     port = int(os.environ.get('PORT', 5000))
-    print(f"Starting server on port {port}")
     app.run(debug=False, host='0.0.0.0', port=port)
