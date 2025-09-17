@@ -5,6 +5,7 @@ import logging
 import os
 import json
 from datetime import datetime, timedelta
+from dateutil import tz # You'll need to add this to your requirements.txt
 
 try:
     from config import PARTICIPANTS
@@ -49,6 +50,18 @@ class NFLAPIClient:
 
         return round(home_fair, 4), round(away_fair, 4)
 
+    def format_commence_time(self, iso_time_str):
+        """Converts an ISO 8601 timestamp to a readable local format."""
+        # Parse the ISO 8601 string, which includes a timezone
+        dt_object = datetime.fromisoformat(iso_time_str.replace('Z', '+00:00'))
+        
+        # Convert to a local timezone (e.g., Chicago)
+        local_tz = tz.gettz("America/Chicago")
+        local_dt = dt_object.astimezone(local_tz)
+
+        # Return a formatted string, e.g., "Thu, Sep 18"
+        return local_dt.strftime("%a, %b %d")
+
     def scrape(self):
         """
         Fetches NFL odds from The Odds API, finds the best moneyline price
@@ -57,7 +70,7 @@ class NFLAPIClient:
         params = {
             'api_key': self.api_key,
             'regions': 'us',
-            'markets': 'h2h', # h2h is for moneyline
+            'markets': 'h2h',
             'oddsFormat': 'american'
         }
 
@@ -75,7 +88,7 @@ class NFLAPIClient:
                 home_team = game['home_team']
                 away_team = game['away_team']
                 commence_time = game['commence_time']
-
+                
                 best_odds = {}
                 best_odds[home_team] = -999999
                 best_odds[away_team] = -999999
@@ -97,7 +110,8 @@ class NFLAPIClient:
                     game_info = {
                         'id': game['id'],
                         'Game': f"{away_team} @ {home_team}",
-                        'Date': commence_time,
+                        'Date': self.format_commence_time(commence_time),
+                        'Commence Time': commence_time,
                         'Away Team': away_team,
                         'Home Team': home_team,
                         'Win Prob Away': f"{away_prob:.1%}",
@@ -113,25 +127,21 @@ class NFLAPIClient:
             if games_data:
                 df = pd.DataFrame(games_data)
                 
-                # Convert date strings to datetime objects for filtering
-                df['Date'] = pd.to_datetime(df['Date'])
+                df['Commence Time'] = pd.to_datetime(df['Commence Time'])
                 
-                # Filter for the current NFL week (Wednesday to Tuesday)
                 today = datetime.now().date()
-                weekday = today.weekday() # Monday is 0 and Sunday is 6
+                weekday = today.weekday()
                 
-                # If today is before Wednesday, the week started last Wednesday
-                if weekday < 2: # Tuesday (1), Monday (0)
+                if weekday < 2:
                     start_of_week = today - timedelta(days=weekday + 2)
-                # If today is Wednesday or later, the week started this Wednesday
-                else: # Wednesday (2), Thursday (3), etc.
+                else:
                     start_of_week = today - timedelta(days=weekday - 2)
 
                 end_of_week = start_of_week + timedelta(days=6)
                 
                 logger.info(f"Filtering for games between {start_of_week.strftime('%Y-%m-%d')} and {end_of_week.strftime('%Y-%m-%d')}")
                 
-                df_filtered = df[(df['Date'].dt.date >= start_of_week) & (df['Date'].dt.date <= end_of_week)].copy()
+                df_filtered = df[(df['Commence Time'].dt.date >= start_of_week) & (df['Commence Time'].dt.date <= end_of_week)].copy()
                 
                 return df_filtered
             else:
@@ -154,9 +164,6 @@ def main():
     if df.empty:
         print("❌ No games extracted or API call failed.")
         return
-    
-    # Do not save a new CSV, just use the DataFrame directly or overwrite it
-    # We will let app.py handle saving the JSON file
     
     print(f"\n✅ Successfully fetched {len(df)} games from The Odds API")
     print("\nClean games list:")
