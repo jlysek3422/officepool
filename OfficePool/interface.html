@@ -819,13 +819,15 @@
                     throw new Error('Server not responding with JSON - check Flask server');
                 }
                 
+                // This is the key change: handle the response as a direct array
                 const data = await response.json();
                 
-                if (!data.games || data.games.length === 0) {
-                    throw new Error('No games found - scrape games first');
+                // Check if the data is an array and not empty
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error('No games found or invalid data format.');
                 }
                 
-                games = data.games;
+                games = data; // Assign the array directly to the games variable
                 showNotification('Games loaded successfully');
                 
             } catch (error) {
@@ -866,55 +868,89 @@
         }
 
         function createGameRow(game) {
+            const now = new Date();
+            const gameTime = new Date(game['Commence Time']);
+            const isCompleted = gameTime < now;
+            const completedClass = isCompleted ? 'completed' : '';
+
+            const formattedDate = gameTime.toLocaleString('en-US', {
+                weekday: 'short', month: 'short', day: 'numeric',
+                hour: 'numeric', minute: 'numeric', timeZoneName: 'short'
+            });
+
             const row = document.createElement('div');
-            row.className = 'game-row';
+            row.className = `game-row ${completedClass}`;
             row.innerHTML = `
                 <div class="game-info">
-                    <div class="matchup">${game.away} @ ${game.home}</div>
-                    <div class="game-time">${game.date}</div>
+                    <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
+                    <div class="game-time">${formattedDate}</div>
                 </div>
                 <div class="teams-selection">
-                    <div class="team-option" onclick="selectTeam(${game.id}, '${game.away}')" id="team-${game.id}-away">
-                        <div class="team-name">${game.away}</div>
-                        <div class="team-prob">${game.awayProb}</div>
+                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Away Team']}')" id="team-${game.id}-away">
+                        <div class="team-name">${game['Away Team']}</div>
+                        <div class="team-prob">${game['Win Prob Away']}</div>
                     </div>
-                    <div class="team-option" onclick="selectTeam(${game.id}, '${game.home}')" id="team-${game.id}-home">
-                        <div class="team-name">${game.home}</div>
-                        <div class="team-prob">${game.homeProb}</div>
+                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Home Team']}')" id="team-${game.id}-home">
+                        <div class="team-name">${game['Home Team']}</div>
+                        <div class="team-prob">${game['Win Prob Home']}</div>
                     </div>
                 </div>
-                <div class="prob-away">${game.awayProb}</div>
-                <div class="prob-home">${game.homeProb}</div>
-                <input type="number" class="confidence-input" id="confidence-${game.id}" 
-                       min="1" max="${games.length}" placeholder="?" 
-                       onchange="updateConfidence(${game.id})">
+                <div class="prob-away">${game['Win Prob Away']}</div>
+                <div class="prob-home">${game['Win Prob Home']}</div>
+                <input type="number" class="confidence-input ${isCompleted ? 'completed' : ''}" id="confidence-${game.id}" min="1" max="${games.length}" placeholder="?" onchange="updateConfidence('${game.id}')" ${isCompleted ? 'disabled' : ''}>
             `;
             return row;
         }
-
+        
         function selectTeam(gameId, team) {
+            const game = games.find(g => g.id === gameId);
+            const gameTime = new Date(game['Commence Time']);
+            if (gameTime < new Date()) {
+                showNotification('This game has already started and is locked.', 'error');
+                return;
+            }
+
+            // Remove 'selected' class from both team options for this game
             document.getElementById(`team-${gameId}-away`).classList.remove('selected');
             document.getElementById(`team-${gameId}-home`).classList.remove('selected');
-            
-            const game = games.find(g => g.id === gameId);
-            if (team === game.away) {
+
+            // Add 'selected' class to the currently chosen team
+            if (team === game['Away Team']) {
                 document.getElementById(`team-${gameId}-away`).classList.add('selected');
             } else {
                 document.getElementById(`team-${gameId}-home`).classList.add('selected');
             }
-            
+
+            // Ensure the player object exists
             if (!picks[currentPlayer]) picks[currentPlayer] = {};
-            picks[currentPlayer][gameId] = { team: team };
-            
+
+            // Get the current confidence value, or set to an empty string if it doesn't exist
+            const currentConfidence = picks[currentPlayer][gameId]?.confidence || '';
+
+            // Update the pick in a single, correct operation
+            picks[currentPlayer][gameId] = { 
+                team: team, 
+                confidence: currentConfidence
+            };
+
             updateStats();
             updateSharedViews();
             autoSave();
         }
-
+        
         function updateConfidence(gameId) {
+            const game = games.find(g => g.id === gameId);
+            const gameTime = new Date(game['Commence Time']);
+            if (gameTime < new Date()) {
+                showNotification('This game has already started and is locked.', 'error');
+                document.getElementById(`confidence-${gameId}`).disabled = true;
+                return;
+            }
+
             const input = document.getElementById(`confidence-${gameId}`);
             const value = parseInt(input.value);
             
+            // The confidence range should be from 1 to the number of games
             if (value >= 1 && value <= games.length) {
                 const usedValues = Object.values(picks[currentPlayer])
                     .filter(pick => pick.gameId !== gameId)
@@ -1344,36 +1380,18 @@
         }
 
         function updateStats() {
-            const isTeamPicksView = document.getElementById('team-picks-content').classList.contains('active');
-            const isResultsView = document.getElementById('results-content').classList.contains('active');
-            const isSharedView = document.getElementById('shared-picks-content').classList.contains('active');
+            const playerPicks = picks[currentPlayer] || {};
+            const picksMade = Object.values(playerPicks).filter(pick => pick.team).length;
+            const confidenceUsed = Object.values(playerPicks)
+                .map(pick => pick.confidence || 0)
+                .reduce((sum, conf) => sum + conf, 0);
             
-            if (isTeamPicksView) {
-                updateTeamPicksStats();
-            } else if (isResultsView || isSharedView) {
-                // Show overall completion stats
-                const totalPossiblePicks = games.length * 3; // 3 players
-                const totalMadePicks = ['Jarrett', 'Connor', 'Dad'].reduce((total, player) => {
-                    const playerPicks = picks[player] || {};
-                    return total + Object.values(playerPicks).filter(pick => pick.team && pick.confidence).length;
-                }, 0);
-                
-                document.getElementById('picks-made').textContent = totalMadePicks;
-                document.getElementById('total-games').textContent = totalPossiblePicks;
-                document.getElementById('confidence-used').textContent = 'N/A';
-                document.getElementById('progress-fill').style.width = `${(totalMadePicks / totalPossiblePicks) * 100}%`;
-            } else {
-                const playerPicks = picks[currentPlayer] || {};
-                const picksMade = Object.values(playerPicks).filter(pick => pick.team).length;
-                const confidenceUsed = Object.values(playerPicks)
-                    .map(pick => pick.confidence || 0)
-                    .reduce((sum, conf) => sum + conf, 0);
-                
-                document.getElementById('picks-made').textContent = picksMade;
-                document.getElementById('confidence-used').textContent = confidenceUsed;
-                
-                const progress = (picksMade / games.length) * 100;
-                document.getElementById('progress-fill').style.width = `${progress}%`;
+            document.getElementById('picks-made').textContent = picksMade;
+            document.getElementById('total-games').textContent = games.length;
+            document.getElementById('confidence-used').textContent = confidenceUsed;
+            
+            const progress = (picksMade / games.length) * 100;
+            document.getElementById('progress-fill').style.width = `${progress}%`;
             }
             
             // Update submit buttons
