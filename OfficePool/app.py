@@ -3,8 +3,11 @@ from flask import Flask, render_template, jsonify, request
 import os
 import json
 import logging
-from nfl import NFLAPIClient 
+from nfl import NFLAPIClient
 from datetime import datetime
+import threading
+
+picks_lock = threading.Lock()
 
 app = Flask(__name__, template_folder='.')
 app.config['ENV'] = 'production'
@@ -14,6 +17,7 @@ PARTICIPANTS = ['Jarrett', 'Connor', 'Dad']
 
 GAMES_FILE = 'current_games.json'
 PICKS_FILE = 'picks.json'
+RESULTS_FILE = 'results.json'
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -22,7 +26,6 @@ def load_games():
     if os.path.exists(GAMES_FILE):
         try:
             with open(GAMES_FILE, 'r') as f:
-                # Handle case where file might be empty or corrupted
                 return json.load(f)
         except (IOError, json.JSONDecodeError) as e:
             logging.error(f"Error loading {GAMES_FILE}: {e}")
@@ -32,8 +35,6 @@ def load_games():
 def save_games(games):
     """Save games to the JSON file."""
     with open(GAMES_FILE, 'w') as f:
-        # Use a custom encoder or serialize the DataFrame to JSON directly
-        # Pandas to_json() is safer but for a simple fix, convert the Timestamp
         json.dump(games, f, indent=4)
 
 def load_picks():
@@ -51,8 +52,23 @@ def save_picks(picks):
     """Save picks to the JSON file."""
     with open(PICKS_FILE, 'w') as f:
         json.dump(picks, f, indent=4)
+        
+def load_results():
+    """Load results from the JSON file."""
+    if os.path.exists(RESULTS_FILE):
+        try:
+            with open(RESULTS_FILE, 'r') as f:
+                return json.load(f)
+        except (IOError, json.JSONDecodeError) as e:
+            logging.error(f"Error loading {RESULTS_FILE}: {e}")
+            return {}
+    return {}
 
-# --- App Startup Logic ---
+def save_results(results):
+    """Save results to the JSON file."""
+    with open(RESULTS_FILE, 'w') as f:
+        json.dump(results, f, indent=4)
+
 def update_games_on_startup():
     """
     This function runs the NFL scraper to fetch the latest game data
@@ -66,25 +82,20 @@ def update_games_on_startup():
         games_df = client.scrape()
         
         if not games_df.empty:
-            # Convert the Timestamp object to a string before saving
             games_df['Commence Time'] = games_df['Commence Time'].apply(lambda x: x.isoformat())
-            
             new_games = games_df.to_dict('records')
             save_games(new_games)
             logging.info("Successfully updated game data.")
         else:
             logging.error("Failed to fetch new games. Serving cached data.")
-            # If the scrape fails, do not overwrite the existing file
             if not os.path.exists(GAMES_FILE):
-                save_games([]) # Create an empty file if it doesn't exist
+                save_games([])
             
     except Exception as e:
         logging.error(f"An error occurred during startup data update: {e}")
 
-# Call the update function when the app first starts.
 update_games_on_startup()
 
-# --- Flask Routes ---
 @app.route('/')
 def index():
     return render_template('interface.html', participants=PARTICIPANTS)
@@ -97,29 +108,62 @@ def get_games():
 
 @app.route('/api/picks', methods=['GET', 'POST'])
 def handle_picks():
-    """API endpoint to save and retrieve picks."""
+    """API endpoint to save and retrieve picks with thread safety."""
     if request.method == 'POST':
-        picks = load_picks()
-        data = request.json
-        participant = data.get('participant')
-        game_id = data.get('game_id')
-        pick = data.get('pick')
-        confidence = data.get('confidence')
+        # Use lock to prevent concurrent file access
+        with picks_lock:
+            picks = load_picks()
+            data = request.json
+            participant = data.get('participant')
+            game_id = data.get('game_id')
+            pick = data.get('pick')
+            confidence = data.get('confidence')
 
-        if participant and game_id and pick:
+            # Check if all required fields are present
+            if not all([participant, game_id, pick, confidence]):
+                return jsonify({'status': 'error', 'message': 'Invalid pick data'}), 400
+
             if participant not in picks:
                 picks[participant] = {}
             
             picks[participant][game_id] = {
-                'pick': pick,
+                'team': pick,  # Changed from 'pick' to 'team' to match frontend
                 'confidence': confidence
             }
             save_picks(picks)
             return jsonify({'status': 'success'}), 200
-        return jsonify({'status': 'error', 'message': 'Invalid pick data'}), 400
 
     picks = load_picks()
-    return jsonify(picks)
+    # Return in format expected by frontend
+    formatted_picks = {}
+    for participant, participant_picks in picks.items():
+        formatted_picks[participant] = {}
+        for game_id, pick_data in participant_picks.items():
+            formatted_picks[participant][game_id] = {
+                'team': pick_data.get('team', pick_data.get('pick')),  # Handle both formats
+                'confidence': pick_data.get('confidence')
+            }
+    return jsonify({'picks': formatted_picks})
+
+@app.route('/api/results', methods=['GET', 'POST'])
+def handle_results():
+    """API endpoint to save and retrieve results."""
+    if request.method == 'POST':
+        results = load_results()
+        data = request.json
+        winner = data.get('winner')
+        game_id = data.get('game_id')
+
+        if not all([winner, game_id]):
+            return jsonify({'status': 'error', 'message': 'Invalid result data'}), 400
+
+        results[game_id] = winner
+        save_results(results)
+        return jsonify({'status': 'success'}), 200
+        
+    results = load_results()
+    return jsonify(results)
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=os.environ.get('PORT', 5000))

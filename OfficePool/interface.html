@@ -866,42 +866,6 @@
                 container.appendChild(gameRow);
             });
         }
-
-        function createGameRow(game) {
-            const now = new Date();
-            const gameTime = new Date(game['Commence Time']);
-            const isCompleted = gameTime < now;
-            const completedClass = isCompleted ? 'completed' : '';
-
-            const formattedDate = gameTime.toLocaleString('en-US', {
-                weekday: 'short', month: 'short', day: 'numeric',
-                hour: 'numeric', minute: 'numeric', timeZoneName: 'short'
-            });
-
-            const row = document.createElement('div');
-            row.className = `game-row ${completedClass}`;
-            row.innerHTML = `
-                <div class="game-info">
-                    <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
-                    <div class="game-time">${formattedDate}</div>
-                </div>
-                <div class="teams-selection">
-                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Away Team']}')" id="team-${game.id}-away">
-                        <div class="team-name">${game['Away Team']}</div>
-                        <div class="team-prob">${game['Win Prob Away']}</div>
-                    </div>
-                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Home Team']}')" id="team-${game.id}-home">
-                        <div class="team-name">${game['Home Team']}</div>
-                        <div class="team-prob">${game['Win Prob Home']}</div>
-                    </div>
-                </div>
-                <div class="prob-away">${game['Win Prob Away']}</div>
-                <div class="prob-home">${game['Win Prob Home']}</div>
-                <input type="number" class="confidence-input ${isCompleted ? 'completed' : ''}" id="confidence-${game.id}" min="1" max="${games.length}" placeholder="?" onchange="updateConfidence('${game.id}')" ${isCompleted ? 'disabled' : ''}>
-            `;
-            return row;
-        }
-        
         function selectTeam(gameId, team) {
             const game = games.find(g => g.id === gameId);
             const gameTime = new Date(game['Commence Time']);
@@ -936,6 +900,40 @@
             updateStats();
             updateSharedViews();
             autoSave();
+        }
+        function createGameRow(game) {
+            const now = new Date();
+            const gameTime = new Date(game['Commence Time']);
+            const isCompleted = gameTime < now;
+            const completedClass = isCompleted ? 'completed' : '';
+
+            const formattedDate = gameTime.toLocaleString('en-US', {
+                weekday: 'short', month: 'short', day: 'numeric',
+                hour: 'numeric', minute: 'numeric', timeZoneName: 'short'
+            });
+
+            const row = document.createElement('div');
+            row.className = `game-row ${completedClass}`;
+            row.innerHTML = `
+                <div class="game-info">
+                    <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
+                    <div class="game-time">${formattedDate}</div>
+                </div>
+                <div class="teams-selection">
+                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Away Team']}')" id="team-${game.id}-away">
+                        <div class="team-name">${game['Away Team']}</div>
+                        <div class="team-prob">${game['Win Prob Away']}</div>
+                    </div>
+                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Home Team']}')" id="team-${game.id}-home">
+                        <div class="team-name">${game['Home Team']}</div>
+                        <div class="team-prob">${game['Win Prob Home']}</div>
+                    </div>
+                </div>
+                <div class="prob-away">${game['Win Prob Away']}</div>
+                <div class="prob-home">${game['Win Prob Home']}</div>
+                <input type="number" class="confidence-input ${isCompleted ? 'completed' : ''}" id="confidence-${game.id}" min="1" max="${games.length}" placeholder="?" onchange="updateConfidence('${game.id}')" ${isCompleted ? 'disabled' : ''}>
+            `;
+            return row;
         }
         
         function updateConfidence(gameId) {
@@ -1079,8 +1077,8 @@
                 
                 row.innerHTML = `
                     <div class="game-info">
-                        <div class="matchup">${game.away} @ ${game.home}</div>
-                        <div class="game-time">${game.date}</div>
+                        <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
+                        <div class="game-time">${new Date(game['Commence Time']).toLocaleDateString()}</div>
                     </div>
                     <div class="pick-display">
                         ${jarrettPick ? `${jarrettPick.team} (${jarrettPick.confidence || '?'})` : 'No pick'}
@@ -1108,9 +1106,9 @@
             ['Jarrett', 'Connor', 'Dad'].forEach(player => {
                 const pick = picks[player][game.id];
                 if (pick && pick.team && pick.confidence) {
-                    if (pick.team === game.away) {
+                    if (pick.team === game['Away Team']) {
                         gameVotes.away.push(parseInt(pick.confidence));
-                    } else if (pick.team === game.home) {
+                    } else if (pick.team === game['Home Team']) {
                         gameVotes.home.push(parseInt(pick.confidence));
                     }
                 }
@@ -1123,20 +1121,20 @@
             let teamPick, teamConfidence;
             
             if (gameVotes.away.length > gameVotes.home.length) {
-                teamPick = game.away;
+                teamPick = game['Away Team'];
                 teamConfidence = Math.round(gameVotes.away.reduce((a, b) => a + b, 0) / gameVotes.away.length);
             } else if (gameVotes.home.length > gameVotes.away.length) {
-                teamPick = game.home;
+                teamPick = game['Home Team'];
                 teamConfidence = Math.round(gameVotes.home.reduce((a, b) => a + b, 0) / gameVotes.home.length);
             } else {
                 const awayMax = gameVotes.away.length > 0 ? Math.max(...gameVotes.away) : 0;
                 const homeMax = gameVotes.home.length > 0 ? Math.max(...gameVotes.home) : 0;
                 
                 if (awayMax >= homeMax) {
-                    teamPick = game.away;
+                    teamPick = game['Away Team'];
                     teamConfidence = awayMax;
                 } else {
-                    teamPick = game.home;
+                    teamPick = game['Home Team'];
                     teamConfidence = homeMax;
                 }
             }
@@ -1234,6 +1232,7 @@
             
             container.innerHTML = '';
             
+            // Check if games are loaded
             if (games.length === 0) {
                 container.innerHTML = `
                     <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
@@ -1244,8 +1243,10 @@
                 return;
             }
 
+            // Initialize scores object
             let scores = { Jarrett: 0, Connor: 0, Dad: 0, Team: 0 };
 
+            // Loop through each game to create results rows
             games.forEach(game => {
                 const teamPick = calculateGameTeamPick(game);
                 const winner = results[game.id];
@@ -1253,13 +1254,15 @@
                 const row = document.createElement('div');
                 row.className = 'game-row results-row';
                 
-                // Calculate if picks are correct
+                // Get picks for each player for this game
                 const jarrettPick = picks.Jarrett[game.id];
                 const connorPick = picks.Connor[game.id];
                 const dadPick = picks.Dad[game.id];
                 
+                // Initialize result classes for styling
                 let jarrettResult = '', connorResult = '', dadResult = '', teamResult = '';
                 
+                // Calculate if picks are correct and update scores
                 if (winner && jarrettPick?.team) {
                     const correct = jarrettPick.team === winner;
                     jarrettResult = correct ? 'correct' : 'incorrect';
@@ -1284,10 +1287,11 @@
                     if (correct) scores.Team += parseInt(teamPick.confidence || 0);
                 }
                 
+                // Create the row HTML with proper game property names and winner buttons
                 row.innerHTML = `
                     <div class="game-info">
-                        <div class="matchup">${game.away} @ ${game.home}</div>
-                        <div class="game-time">${game.date}</div>
+                        <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
+                        <div class="game-time">${new Date(game['Commence Time']).toLocaleDateString()}</div>
                     </div>
                     <div class="pick-display ${jarrettResult}">
                         ${jarrettPick ? `${jarrettPick.team} (${jarrettPick.confidence || '?'})` : 'No pick'}
@@ -1302,21 +1306,22 @@
                         ${teamPick ? `${teamPick.pick} (${teamPick.confidence})` : 'TBD'}
                     </div>
                     <div class="winner-selector">
-                        <button class="winner-btn ${winner === game.away ? 'selected' : ''}" 
-                                onclick="setWinner(${game.id}, '${game.away}')">${game.away}</button>
-                        <button class="winner-btn ${winner === game.home ? 'selected' : ''}" 
-                                onclick="setWinner(${game.id}, '${game.home}')">${game.home}</button>
+                        <button class="winner-btn ${winner === game['Away Team'] ? 'selected' : ''}" 
+                                onclick="setWinner('${game.id}', '${game['Away Team']}')">${game['Away Team']}</button>
+                        <button class="winner-btn ${winner === game['Home Team'] ? 'selected' : ''}" 
+                                onclick="setWinner('${game.id}', '${game['Home Team']}')">${game['Home Team']}</button>
                     </div>
                 `;
                 container.appendChild(row);
             });
             
-            // Update score display
+            // Update score display in the summary section
             document.getElementById('jarrett-score').textContent = scores.Jarrett;
             document.getElementById('connor-score').textContent = scores.Connor;
             document.getElementById('dad-score').textContent = scores.Dad;
             document.getElementById('team-score').textContent = scores.Team;
             
+            // Show all the UI elements
             summary.style.display = 'block';
             table.style.display = 'block';
             submitSection.style.display = 'block';
@@ -1392,7 +1397,6 @@
             
             const progress = (picksMade / games.length) * 100;
             document.getElementById('progress-fill').style.width = `${progress}%`;
-            }
             
             // Update submit buttons
             const allPlayersDone = checkAllPicksComplete();
@@ -1463,41 +1467,57 @@
             }
         }
 
+        // This is the correct logic to submit picks one by one
         async function submitPicks() {
-            const submissionData = {
-                week: 1,
-                timestamp: new Date().toISOString(),
-                picks: picks,
-                games: games
-            };
-            
             try {
                 showNotification('Submitting picks...', 'info');
-                
-                const response = await fetch('/api/picks', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(submissionData)
-                });
-                
-                if (response.ok) {
-                    showNotification('Picks submitted successfully!');
-                    
-                    setTimeout(() => {
-                        showTeamPicks();
-                        showNotification('Check out your team picks!', 'info');
-                    }, 1500);
-                } else {
-                    throw new Error('Submission failed');
+
+                let submittedCount = 0;
+                let submissionPromises = [];
+
+                for (const player of ['Jarrett', 'Connor', 'Dad']) {
+                    const playerPicks = picks[player] || {};
+                    for (const gameId in playerPicks) {
+                        const pick = playerPicks[gameId];
+                        
+                        // Only submit if a team and confidence are selected
+                        if (pick.team && pick.confidence) {
+                            const submissionData = {
+                                participant: player,
+                                game_id: gameId,
+                                pick: pick.team,
+                                confidence: pick.confidence
+                            };
+
+                            const promise = fetch('/api/picks', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(submissionData)
+                            }).then(response => {
+                                if (response.ok) {
+                                    submittedCount++;
+                                } else {
+                                    throw new Error(`Submission failed for ${player}'s pick for game ${gameId}`);
+                                }
+                            });
+                            submissionPromises.push(promise);
+                        }
+                    }
                 }
-            } catch (error) {
-                console.error('Submission error:', error);
-                localStorage.setItem('nflPicksSubmission', JSON.stringify(submissionData));
-                showNotification('Picks saved locally', 'info');
                 
+                await Promise.all(submissionPromises);
+
+                showNotification(`${submittedCount} picks submitted successfully!`, 'success');
+
+                // After successful submission, update the display
                 setTimeout(() => {
                     showTeamPicks();
+                    showNotification('Check out your team picks!', 'info');
                 }, 1500);
+
+            } catch (error) {
+                console.error('Submission error:', error);
+                showNotification('Submission failed. Check console for details.', 'error');
             }
         }
 
