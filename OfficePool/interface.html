@@ -629,8 +629,10 @@
                     <button class="player-tab team-picks" data-player="team-picks">Team Picks</button>
                     <button class="player-tab results" data-player="results">Results</button>
                 </div>
+                <button class="refresh-btn" onclick="resetPlayerPicks()">Reset Current Player</button>
+                <button class="refresh-btn" onclick="resetAllPicks()" style="background: var(--accent-red); border-color: var(--accent-red);">Reset All</button>
                 <button class="share-btn" onclick="showShareModal()">Share Link</button>
-                <button class="refresh-btn" onclick="loadGames()">Refresh</button>
+                <button class="refresh-btn" onclick="refreshGamesOnly()">Refresh Games</button>
             </div>
         </div>
 
@@ -819,15 +821,13 @@
                     throw new Error('Server not responding with JSON - check Flask server');
                 }
                 
-                // This is the key change: handle the response as a direct array
                 const data = await response.json();
                 
-                // Check if the data is an array and not empty
                 if (!Array.isArray(data) || data.length === 0) {
                     throw new Error('No games found or invalid data format.');
                 }
                 
-                games = data; // Assign the array directly to the games variable
+                games = data;
                 showNotification('Games loaded successfully');
                 
             } catch (error) {
@@ -848,7 +848,16 @@
             hideLoading();
             renderGames();
             updateStats();
-            loadSavedData();
+            
+            // Only load saved data on initial page load, not on manual refresh
+            if (!window.initialDataLoaded) {
+                loadSavedData();
+                window.initialDataLoaded = true;
+            } else {
+                // On manual refresh, just reload the current player's picks display
+                loadPlayerPicks();
+                updateSharedViews();
+            }
         }
 
         function hideLoading() {
@@ -874,24 +883,18 @@
                 return;
             }
 
-            // Remove 'selected' class from both team options for this game
             document.getElementById(`team-${gameId}-away`).classList.remove('selected');
             document.getElementById(`team-${gameId}-home`).classList.remove('selected');
 
-            // Add 'selected' class to the currently chosen team
             if (team === game['Away Team']) {
                 document.getElementById(`team-${gameId}-away`).classList.add('selected');
             } else {
                 document.getElementById(`team-${gameId}-home`).classList.add('selected');
             }
 
-            // Ensure the player object exists
             if (!picks[currentPlayer]) picks[currentPlayer] = {};
 
-            // Get the current confidence value, or set to an empty string if it doesn't exist
             const currentConfidence = picks[currentPlayer][gameId]?.confidence || '';
-
-            // Update the pick in a single, correct operation
             picks[currentPlayer][gameId] = { 
                 team: team, 
                 confidence: currentConfidence
@@ -899,7 +902,51 @@
 
             updateStats();
             updateSharedViews();
-            autoSave();
+            autoSyncToServer(); // Auto-save to server
+        }
+        async function refreshGamesOnly() {
+            // Store current picks state
+            const currentPicks = JSON.parse(JSON.stringify(picks));
+            const currentResults = JSON.parse(JSON.stringify(results));
+            
+            try {
+                showNotification('Refreshing games only...', 'info');
+                
+                const response = await fetch('/api/games');
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to load games: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error('No games found or invalid data format.');
+                }
+                
+                games = data;
+                
+                // Restore picks state immediately
+                picks = currentPicks;
+                results = currentResults;
+                
+                // Update display
+                document.getElementById('total-games').textContent = games.length;
+                renderGames();
+                loadPlayerPicks();
+                updateStats();
+                updateSharedViews();
+                
+                showNotification('Games refreshed, picks preserved', 'success');
+                
+            } catch (error) {
+                console.error('Refresh Error:', error);
+                showNotification(`Error refreshing games: ${error.message}`, 'error');
+                
+                // Restore picks even on error
+                picks = currentPicks;
+                results = currentResults;
+            }
         }
         function createGameRow(game) {
             const now = new Date();
@@ -948,12 +995,10 @@
             const input = document.getElementById(`confidence-${gameId}`);
             const value = parseInt(input.value);
             
-            // The confidence range should be from 1 to the number of games
             if (value >= 1 && value <= games.length) {
-                const usedValues = Object.values(picks[currentPlayer])
-                    .filter(pick => pick.gameId !== gameId)
-                    .map(pick => pick.confidence)
-                    .filter(conf => conf);
+                const usedValues = Object.entries(picks[currentPlayer])
+                    .filter(([id, pick]) => id !== gameId && pick.confidence)
+                    .map(([id, pick]) => parseInt(pick.confidence));
                 
                 if (usedValues.includes(value)) {
                     showNotification(`Confidence point ${value} already used!`, 'error');
@@ -963,12 +1008,11 @@
                 
                 if (!picks[currentPlayer][gameId]) picks[currentPlayer][gameId] = {};
                 picks[currentPlayer][gameId].confidence = value;
-                picks[currentPlayer][gameId].gameId = gameId;
             }
             
             updateStats();
             updateSharedViews();
-            autoSave();
+            autoSyncToServer(); // Auto-save to server
         }
 
         function switchPlayer(player) {
@@ -1209,8 +1253,8 @@
                 row.className = 'game-row team-picks-row';
                 row.innerHTML = `
                     <div class="game-info">
-                        <div class="matchup">${pick.game.away} @ ${pick.game.home}</div>
-                        <div class="game-time">${pick.game.date}</div>
+                        <div class="matchup">${pick.game['Away Team']} @ ${pick.game['Home Team']}</div>
+                        <div class="game-time">${new Date(pick.game['Commence Time']).toLocaleDateString()}</div>
                     </div>
                     <div class="team-pick-display">${pick.pick}</div>
                     <div class="confidence-display">${pick.confidence}</div>
@@ -1330,7 +1374,7 @@
         function setWinner(gameId, winner) {
             results[gameId] = winner;
             renderResults(); // Re-render to update scores
-            autoSave();
+            autoSyncToServer(); // Add this line - results should also sync to server
         }
 
         function updateSharedViews() {
@@ -1349,7 +1393,42 @@
                 renderResults();
             }
         }
-
+        // Update reset functions to only clear server data
+        function resetPlayerPicks() {
+            if (confirm(`Are you sure you want to reset all picks for ${currentPlayer}? This cannot be undone.`)) {
+                picks[currentPlayer] = {};
+                loadPlayerPicks();
+                updateStats();
+                updateSharedViews();
+                
+                // Submit the empty picks to server to clear them there too
+                submitPicksToServer();
+                
+                showNotification(`${currentPlayer}'s picks have been reset.`, 'info');
+            }
+        }
+        // Add auto-sync function that saves changes immediately to server
+        function autoSyncToServer() {
+            // Debounce function to avoid too many server calls
+            clearTimeout(window.syncTimeout);
+            window.syncTimeout = setTimeout(() => {
+                submitPicksToServer();
+            }, 1000); // Save 1 second after user stops making changes
+        }
+        function resetAllPicks() {
+            if (confirm('Are you sure you want to reset ALL picks for ALL players? This cannot be undone.')) {
+                picks = { Jarrett: {}, Connor: {}, Dad: {} };
+                results = {};
+                loadPlayerPicks();
+                updateStats();
+                updateSharedViews();
+                
+                // Submit empty picks to server
+                submitPicksToServer();
+                
+                showNotification('All picks have been reset.', 'info');
+            }
+        }
         function loadPlayerPicks() {
             document.querySelectorAll('.team-option').forEach(team => team.classList.remove('selected'));
             document.querySelectorAll('.confidence-input').forEach(input => input.value = '');
@@ -1360,9 +1439,9 @@
                 if (pick.team) {
                     const game = games.find(g => g.id == gameId);
                     if (game) {
-                        if (pick.team === game.away) {
+                        if (pick.team === game['Away Team']) {
                             document.getElementById(`team-${gameId}-away`)?.classList.add('selected');
-                        } else {
+                        } else if (pick.team === game['Home Team']) {
                             document.getElementById(`team-${gameId}-home`)?.classList.add('selected');
                         }
                     }
@@ -1418,36 +1497,10 @@
             });
         }
 
+        // Remove localStorage completely and rely only on server
         function autoSave() {
-            localStorage.setItem('nflPicks', JSON.stringify(picks));
-            localStorage.setItem('nflResults', JSON.stringify(results));
-        }
-
-        function loadSavedData() {
-            // Load picks
-            const savedPicks = localStorage.getItem('nflPicks');
-            if (savedPicks) {
-                try {
-                    picks = JSON.parse(savedPicks);
-                    loadPlayerPicks();
-                    updateStats();
-                } catch (error) {
-                    console.error('Error loading saved picks:', error);
-                }
-            }
-            
-            // Load results
-            const savedResults = localStorage.getItem('nflResults');
-            if (savedResults) {
-                try {
-                    results = JSON.parse(savedResults);
-                } catch (error) {
-                    console.error('Error loading saved results:', error);
-                }
-            }
-            
-            // Try to load from server
-            loadPicksFromServer();
+            // Don't save locally anymore - data will be submitted to server when ready
+            console.log('Data ready for server submission');
         }
 
         async function loadPicksFromServer() {
@@ -1463,15 +1516,30 @@
                     }
                 }
             } catch (error) {
-                console.log('No server picks found, using local data');
+                console.log('No server picks found, starting fresh');
             }
         }
-
-        // This is the correct logic to submit picks one by one
         async function submitPicks() {
             try {
                 showNotification('Submitting picks...', 'info');
+                
+                const count = await submitPicksToServer();
+                
+                showNotification(`${count} picks submitted successfully!`, 'success');
+                
+                setTimeout(() => {
+                    showTeamPicks();
+                    showNotification('Check out your team picks!', 'info');
+                }, 1500);
 
+            } catch (error) {
+                console.error('Submission error:', error);
+                showNotification('Submission failed. Check console for details.', 'error');
+            }
+        }
+        // This is the correct logic to submit picks one by one
+        async function submitPicksToServer() {
+            try {
                 let submittedCount = 0;
                 let submissionPromises = [];
 
@@ -1480,7 +1548,6 @@
                     for (const gameId in playerPicks) {
                         const pick = playerPicks[gameId];
                         
-                        // Only submit if a team and confidence are selected
                         if (pick.team && pick.confidence) {
                             const submissionData = {
                                 participant: player,
@@ -1494,11 +1561,7 @@
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify(submissionData)
                             }).then(response => {
-                                if (response.ok) {
-                                    submittedCount++;
-                                } else {
-                                    throw new Error(`Submission failed for ${player}'s pick for game ${gameId}`);
-                                }
+                                if (response.ok) submittedCount++;
                             });
                             submissionPromises.push(promise);
                         }
@@ -1506,35 +1569,46 @@
                 }
                 
                 await Promise.all(submissionPromises);
-
-                showNotification(`${submittedCount} picks submitted successfully!`, 'success');
-
-                // After successful submission, update the display
-                setTimeout(() => {
-                    showTeamPicks();
-                    showNotification('Check out your team picks!', 'info');
-                }, 1500);
-
+                return submittedCount;
+                
             } catch (error) {
-                console.error('Submission error:', error);
-                showNotification('Submission failed. Check console for details.', 'error');
+                console.error('Sync error:', error);
             }
+        }
+        async function loadResultsFromServer() {
+            try {
+                const response = await fetch('/api/results');
+                if (response.ok) {
+                    results = await response.json();
+                }
+            } catch (error) {
+                console.log('No server results found');
+            }
+        }
+
+        function loadSavedData() {
+            // Only load from server, no local storage
+            loadPicksFromServer();
+            loadResultsFromServer(); // Add this line
         }
 
         async function saveResults() {
             try {
                 showNotification('Saving results...', 'info');
                 
-                const resultData = {
-                    week: 1,
-                    timestamp: new Date().toISOString(),
-                    results: results,
-                    games: games,
-                    picks: picks
-                };
+                // Send results to server instead of localStorage
+                const promises = Object.entries(results).map(([gameId, winner]) => {
+                    return fetch('/api/results', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            game_id: gameId,
+                            winner: winner
+                        })
+                    });
+                });
                 
-                // For now, just save locally - you can add server endpoint later
-                localStorage.setItem('nflWeekResults', JSON.stringify(resultData));
+                await Promise.all(promises);
                 showNotification('Results saved successfully!');
                 
             } catch (error) {
@@ -1542,6 +1616,7 @@
                 showNotification('Error saving results', 'error');
             }
         }
+ 
 
         function showShareModal() {
             const modal = document.getElementById('share-modal');
@@ -1601,7 +1676,10 @@
             }
         });
 
-        document.addEventListener('DOMContentLoaded', loadGames);
+        document.addEventListener('DOMContentLoaded', () => {
+            window.initialDataLoaded = false;
+            loadGames();
+        });
     </script>
 </body>
 </html>

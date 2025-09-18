@@ -1,68 +1,68 @@
 {
     "Jarrett": {
         "aca5234c57e31b1931e51d2d0d6046f5": {
-            "team": "Buffalo Bills",
-            "confidence": 16
+            "team": "Miami Dolphins",
+            "confidence": 12
         },
         "5737e4dbf6879c5061bb23033a4d8a55": {
             "team": "Carolina Panthers",
-            "confidence": 15
+            "confidence": 11
         },
         "581955d1b79fe87a3a61a4885cd7ea67": {
             "team": "Cleveland Browns",
-            "confidence": 13
+            "confidence": 9
         },
         "eefb7f130c8fc2c129e296fe5c6ba3e3": {
-            "team": "Minnesota Vikings",
-            "confidence": 14
+            "team": "Cincinnati Bengals",
+            "confidence": 10
         },
         "03a5eed2c8ef5d1c8a48866ea4b0d63a": {
             "team": "Washington Commanders",
-            "confidence": 11
+            "confidence": 7
         },
         "97de7672b61dbddbce982711c121e76d": {
-            "team": "Jacksonville Jaguars",
-            "confidence": 12
+            "team": "Houston Texans",
+            "confidence": 8
         },
         "02522f48a7b7e7524881c1b1638cd94d": {
             "team": "Tampa Bay Buccaneers",
-            "confidence": 9
+            "confidence": 5
         },
         "c4c42918a645b1a4773f47d7eaa5cfcf": {
-            "team": "New England Patriots",
-            "confidence": 10
+            "team": "Pittsburgh Steelers",
+            "confidence": 6
         },
         "bb506016737825f4d0b1f9862f95c246": {
-            "team": "Tennessee Titans",
-            "confidence": 8
+            "team": "Indianapolis Colts",
+            "confidence": 4
         },
         "4c4ae4a2d54fc3f71c450187e9391ddc": {
             "team": "Philadelphia Eagles",
-            "confidence": 7
+            "confidence": 13
         },
         "0ee3f5a0078c21cfdffd1b97002e7da5": {
-            "team": "Los Angeles Chargers",
-            "confidence": 6
+            "team": "Denver Broncos",
+            "confidence": 14
         },
         "186868cc79ce1f5d22075b67ebbc7b64": {
-            "team": "Chicago Bears",
-            "confidence": 4
+            "team": "Dallas Cowboys",
+            "confidence": 3
         },
         "311c411c2d53e36a902763dc7a2ef678": {
             "team": "Seattle Seahawks",
-            "confidence": 5
+            "confidence": 15
         },
         "20b50dac292089c063b21e1410f172ef": {
             "team": "San Francisco 49ers",
-            "confidence": 3
+            "confidence": 1
         },
         "ee840f13db8bd150fcdd8f6670fa7041": {
-            "team": "New York Giants",
+            "team": "Kansas City Chiefs",
             "confidence": 2
         },
         "6e67ddae4bb01d1c2d3f461ee62d2666": {
             "team": "Baltimore Ravens",
-            "confidence": 1
+            "confidence": 16
         }
     },
     "Connor": {
