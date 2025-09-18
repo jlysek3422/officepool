@@ -181,7 +181,24 @@ def handle_season():
         except:
             return jsonify({'weeks': {}})
     return jsonify({'weeks': {}})
+@app.route('/api/results', methods=['GET', 'POST'])
+def handle_results():
+    """API endpoint to save and retrieve results."""
+    if request.method == 'POST':
+        results = load_results()
+        data = request.json
+        winner = data.get('winner')
+        game_id = data.get('game_id')
 
+        if not all([winner, game_id]):
+            return jsonify({'status': 'error', 'message': 'Invalid result data'}), 400
+
+        results[game_id] = winner
+        save_results(results)
+        return jsonify({'status': 'success'}), 200
+        
+    results = load_results()
+    return jsonify(results)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=os.environ.get('PORT', 5000))

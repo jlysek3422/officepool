@@ -1318,7 +1318,8 @@
 
             // Loop through each game to create results rows
             games.forEach(game => {
-                const teamPick = calculateGameTeamPick(game);
+                const teamPicks = calculateTeamPicks();
+                const teamPick = teamPicks[game.id];
                 const winner = results[game.id];
                 
                 const row = document.createElement('div');
@@ -1351,10 +1352,16 @@
                     if (correct) scores.Dad += parseInt(dadPick.confidence || 0);
                 }
                 
+                // Calculate if picks are correct and update scores
                 if (winner && teamPick?.pick) {
                     const correct = teamPick.pick === winner;
                     teamResult = correct ? 'correct' : 'incorrect';
-                    if (correct) scores.Team += parseInt(teamPick.confidence || 0);
+                    if (correct) {
+                        // Get the actual team pick with final confidence points from calculateTeamPicks()
+                        const teamPicks = calculateTeamPicks();
+                        const finalTeamPick = teamPicks[game.id];
+                        scores.Team += parseInt(finalTeamPick?.confidence || 0);
+                    }
                 }
                 
                 // Create the row HTML with proper game property names and winner buttons
@@ -1823,6 +1830,7 @@
             window.initialDataLoaded = false;
             loadGames().then(() => {
                 lockCompletedGames(); // Lock games on initial load too
+            });
         });
     </script>
 </body>
