@@ -1145,60 +1145,88 @@
         }
 
         function calculateGameTeamPick(game) {
-            const gameVotes = { away: [], home: [] };
+            const teamVotes = { away: [], home: [] };
             
             ['Jarrett', 'Connor', 'Dad'].forEach(player => {
                 const pick = picks[player][game.id];
                 if (pick && pick.team && pick.confidence) {
                     if (pick.team === game['Away Team']) {
-                        gameVotes.away.push(parseInt(pick.confidence));
+                        teamVotes.away.push(parseInt(pick.confidence));
                     } else if (pick.team === game['Home Team']) {
-                        gameVotes.home.push(parseInt(pick.confidence));
+                        teamVotes.home.push(parseInt(pick.confidence));
                     }
                 }
             });
             
-            if (gameVotes.away.length === 0 && gameVotes.home.length === 0) {
+            if (teamVotes.away.length === 0 && teamVotes.home.length === 0) {
                 return null;
             }
             
-            let teamPick, teamConfidence;
+            let teamPick, rawConfidence;
             
-            if (gameVotes.away.length > gameVotes.home.length) {
+            // Calculate raw confidence based on your rules
+            const awaySum = teamVotes.away.reduce((a, b) => a + b, 0);
+            const homeSum = teamVotes.home.reduce((a, b) => a + b, 0);
+            
+            if (teamVotes.away.length > teamVotes.home.length) {
+                // More people picked away team
                 teamPick = game['Away Team'];
-                teamConfidence = Math.round(gameVotes.away.reduce((a, b) => a + b, 0) / gameVotes.away.length);
-            } else if (gameVotes.home.length > gameVotes.away.length) {
+                rawConfidence = awaySum - homeSum;
+            } else if (teamVotes.home.length > teamVotes.away.length) {
+                // More people picked home team
                 teamPick = game['Home Team'];
-                teamConfidence = Math.round(gameVotes.home.reduce((a, b) => a + b, 0) / gameVotes.home.length);
-            } else {
-                const awayMax = gameVotes.away.length > 0 ? Math.max(...gameVotes.away) : 0;
-                const homeMax = gameVotes.home.length > 0 ? Math.max(...gameVotes.home) : 0;
-                
-                if (awayMax >= homeMax) {
+                rawConfidence = homeSum - awaySum;
+            } else if (teamVotes.away.length === teamVotes.home.length) {
+                // Same number of people picked each team - go with higher total confidence
+                if (awaySum >= homeSum) {
                     teamPick = game['Away Team'];
-                    teamConfidence = awayMax;
+                    rawConfidence = awaySum - homeSum;
                 } else {
                     teamPick = game['Home Team'];
-                    teamConfidence = homeMax;
+                    rawConfidence = homeSum - awaySum;
                 }
             }
             
-            return { pick: teamPick, confidence: teamConfidence };
+            return { pick: teamPick, confidence: rawConfidence };
         }
 
         function calculateTeamPicks() {
             const teamPicks = {};
+            const gamePicksWithRawConfidence = [];
             
+            // Calculate raw confidence for each game
             games.forEach(game => {
                 const teamPick = calculateGameTeamPick(game);
                 if (teamPick) {
-                    teamPicks[game.id] = {
+                    gamePicksWithRawConfidence.push({
+                        gameId: game.id,
                         game: game,
                         pick: teamPick.pick,
-                        confidence: teamPick.confidence,
-                        strategy: 'Calculated'
-                    };
+                        rawConfidence: teamPick.confidence,
+                        gameTime: new Date(game['Commence Time'])
+                    });
                 }
+            });
+            
+            // Sort by raw confidence (ascending), then by game time (descending for ties)
+            gamePicksWithRawConfidence.sort((a, b) => {
+                if (a.rawConfidence === b.rawConfidence) {
+                    // If tied, later game gets higher confidence points
+                    return b.gameTime - a.gameTime;
+                }
+                return a.rawConfidence - b.rawConfidence;
+            });
+            
+            // Assign final confidence points from 1 to number of games
+            gamePicksWithRawConfidence.forEach((gamePick, index) => {
+                const finalConfidencePoints = index + 1;
+                
+                teamPicks[gamePick.gameId] = {
+                    game: gamePick.game,
+                    pick: gamePick.pick,
+                    confidence: finalConfidencePoints,
+                    strategy: 'Calculated'
+                };
             });
             
             return teamPicks;
