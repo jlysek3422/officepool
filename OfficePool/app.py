@@ -145,24 +145,42 @@ def handle_picks():
             }
     return jsonify({'picks': formatted_picks})
 
-@app.route('/api/results', methods=['GET', 'POST'])
-def handle_results():
-    """API endpoint to save and retrieve results."""
+@app.route('/api/season', methods=['GET', 'POST'])
+def handle_season():
+    """API endpoint to save and retrieve season data."""
+    SEASON_FILE = 'season_data.json'
+    
     if request.method == 'POST':
-        results = load_results()
-        data = request.json
-        winner = data.get('winner')
-        game_id = data.get('game_id')
-
-        if not all([winner, game_id]):
-            return jsonify({'status': 'error', 'message': 'Invalid result data'}), 400
-
-        results[game_id] = winner
-        save_results(results)
-        return jsonify({'status': 'success'}), 200
+        season_data = {}
+        if os.path.exists(SEASON_FILE):
+            try:
+                with open(SEASON_FILE, 'r') as f:
+                    season_data = json.load(f)
+            except:
+                season_data = {}
         
-    results = load_results()
-    return jsonify(results)
+        data = request.json
+        week_num = data.get('week')
+        week_data = data.get('data')
+        
+        if not season_data.get('weeks'):
+            season_data['weeks'] = {}
+        
+        season_data['weeks'][str(week_num)] = week_data
+        
+        with open(SEASON_FILE, 'w') as f:
+            json.dump(season_data, f, indent=4)
+        
+        return jsonify({'status': 'success'}), 200
+    
+    # GET request
+    if os.path.exists(SEASON_FILE):
+        try:
+            with open(SEASON_FILE, 'r') as f:
+                return jsonify(json.load(f))
+        except:
+            return jsonify({'weeks': {}})
+    return jsonify({'weeks': {}})
 
 
 if __name__ == '__main__':

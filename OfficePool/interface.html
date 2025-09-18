@@ -905,7 +905,6 @@
             autoSyncToServer(); // Auto-save to server
         }
         async function refreshGamesOnly() {
-            // Store current picks state
             const currentPicks = JSON.parse(JSON.stringify(picks));
             const currentResults = JSON.parse(JSON.stringify(results));
             
@@ -925,25 +924,23 @@
                 }
                 
                 games = data;
-                
-                // Restore picks state immediately
                 picks = currentPicks;
                 results = currentResults;
                 
-                // Update display
                 document.getElementById('total-games').textContent = games.length;
                 renderGames();
                 loadPlayerPicks();
                 updateStats();
                 updateSharedViews();
                 
+                // Lock completed games after refresh
+                await lockCompletedGames();
+                
                 showNotification('Games refreshed, picks preserved', 'success');
                 
             } catch (error) {
                 console.error('Refresh Error:', error);
                 showNotification(`Error refreshing games: ${error.message}`, 'error');
-                
-                // Restore picks even on error
                 picks = currentPicks;
                 results = currentResults;
             }
@@ -1612,6 +1609,123 @@
             } catch (error) {
                 console.log('No server results found');
             }
+        }
+        function getCurrentWeek() {
+            // Simple week calculation - you might want to make this more sophisticated
+            const now = new Date();
+            const seasonStart = new Date('2025-09-01'); // Adjust to actual season start
+            const weeksDiff = Math.floor((now - seasonStart) / (7 * 24 * 60 * 60 * 1000));
+            return Math.max(1, weeksDiff + 1);
+        }
+
+        async function lockCompletedGames() {
+            const now = new Date();
+            let hasLockedGames = false;
+            
+            games.forEach(game => {
+                const gameTime = new Date(game['Commence Time']);
+                if (gameTime < now) {
+                    // Disable team selection and confidence inputs for locked games
+                    const awayTeam = document.getElementById(`team-${game.id}-away`);
+                    const homeTeam = document.getElementById(`team-${game.id}-home`);
+                    const confidenceInput = document.getElementById(`confidence-${game.id}`);
+                    
+                    if (awayTeam) {
+                        awayTeam.onclick = null;
+                        awayTeam.style.cursor = 'not-allowed';
+                        awayTeam.style.opacity = '0.6';
+                    }
+                    if (homeTeam) {
+                        homeTeam.onclick = null;
+                        homeTeam.style.cursor = 'not-allowed';
+                        homeTeam.style.opacity = '0.6';
+                    }
+                    if (confidenceInput) {
+                        confidenceInput.disabled = true;
+                        confidenceInput.style.opacity = '0.6';
+                    }
+                    hasLockedGames = true;
+                }
+            });
+            
+            if (hasLockedGames) {
+                showNotification('Some games have started and are now locked', 'info');
+            }
+        }
+
+        async function finalizeWeek() {
+            if (!confirm('Are you sure you want to finalize this week? This will lock all picks and save them permanently.')) {
+                return;
+            }
+            
+            try {
+                const currentWeek = getCurrentWeek();
+                const weekData = {
+                    games: games,
+                    picks: picks,
+                    results: results,
+                    teamPicks: calculateTeamPicks(),
+                    finalizedAt: new Date().toISOString(),
+                    scores: calculateWeeklyScores()
+                };
+                
+                const response = await fetch('/api/season', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        week: currentWeek,
+                        data: weekData
+                    })
+                });
+                
+                if (response.ok) {
+                    showNotification(`Week ${currentWeek} finalized and saved!`, 'success');
+                } else {
+                    throw new Error('Failed to save week data');
+                }
+                
+            } catch (error) {
+                showNotification('Error finalizing week: ' + error.message, 'error');
+            }
+        }
+
+        function calculateWeeklyScores() {
+            let scores = { Jarrett: 0, Connor: 0, Dad: 0, Team: 0 };
+            
+            games.forEach(game => {
+                const winner = results[game.id];
+                if (!winner) return;
+                
+                // Individual player scores
+                ['Jarrett', 'Connor', 'Dad'].forEach(player => {
+                    const pick = picks[player][game.id];
+                    if (pick?.team === winner) {
+                        scores[player] += parseInt(pick.confidence || 0);
+                    }
+                });
+                
+                // Team score
+                const teamPicks = calculateTeamPicks();
+                const teamPick = teamPicks[game.id];
+                if (teamPick?.pick === winner) {
+                    scores.Team += parseInt(teamPick.confidence || 0);
+                }
+            });
+            
+            return scores;
+        }
+
+        async function loadSeasonData() {
+            try {
+                const response = await fetch('/api/season');
+                if (response.ok) {
+                    const seasonData = await response.json();
+                    return seasonData;
+                }
+            } catch (error) {
+                console.log('No season data found');
+            }
+            return { weeks: {} };
         }
 
         function loadSavedData() {
