@@ -1,4 +1,4 @@
-# app.py - Enhanced with week history and override functionality
+# app.py - Enhanced with better error handling for Railway deployment
 from flask import Flask, render_template, jsonify, request
 import os
 import json
@@ -6,6 +6,7 @@ import logging
 from nfl import NFLAPIClient
 from datetime import datetime
 import threading
+import traceback
 
 picks_lock = threading.Lock()
 
@@ -24,23 +25,40 @@ WEEK_HISTORY_DIR = 'week_history'
 # Create week history directory if it doesn't exist
 os.makedirs(WEEK_HISTORY_DIR, exist_ok=True)
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+# Enhanced logging setup
+logging.basicConfig(
+    level=logging.INFO, 
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(),  # Console output for Railway logs
+        logging.FileHandler('app.log') if os.access('.', os.W_OK) else logging.NullHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 def load_games():
     """Load games from the JSON file."""
     if os.path.exists(GAMES_FILE):
         try:
             with open(GAMES_FILE, 'r') as f:
-                return json.load(f)
+                data = json.load(f)
+                logger.info(f"Loaded {len(data)} games from {GAMES_FILE}")
+                return data
         except (IOError, json.JSONDecodeError) as e:
-            logging.error(f"Error loading {GAMES_FILE}: {e}")
+            logger.error(f"Error loading {GAMES_FILE}: {e}")
             return []
+    logger.warning(f"{GAMES_FILE} does not exist")
     return []
 
 def save_games(games):
     """Save games to the JSON file."""
-    with open(GAMES_FILE, 'w') as f:
-        json.dump(games, f, indent=4)
+    try:
+        with open(GAMES_FILE, 'w') as f:
+            json.dump(games, f, indent=4)
+        logger.info(f"Saved {len(games)} games to {GAMES_FILE}")
+    except Exception as e:
+        logger.error(f"Error saving games: {e}")
+        raise
 
 def load_picks():
     """Load picks from the JSON file."""
@@ -49,7 +67,7 @@ def load_picks():
             with open(PICKS_FILE, 'r') as f:
                 return json.load(f)
         except (IOError, json.JSONDecodeError) as e:
-            logging.error(f"Error loading {PICKS_FILE}: {e}")
+            logger.error(f"Error loading {PICKS_FILE}: {e}")
             return {p: {} for p in PARTICIPANTS}
     return {p: {} for p in PARTICIPANTS}
 
@@ -65,7 +83,7 @@ def load_results():
             with open(RESULTS_FILE, 'r') as f:
                 return json.load(f)
         except (IOError, json.JSONDecodeError) as e:
-            logging.error(f"Error loading {RESULTS_FILE}: {e}")
+            logger.error(f"Error loading {RESULTS_FILE}: {e}")
             return {}
     return {}
 
@@ -86,7 +104,7 @@ def load_week_history(week_num):
             with open(week_file, 'r') as f:
                 return json.load(f)
         except (IOError, json.JSONDecodeError) as e:
-            logging.error(f"Error loading week {week_num}: {e}")
+            logger.error(f"Error loading week {week_num}: {e}")
             return None
     return None
 
@@ -98,7 +116,7 @@ def save_week_history(week_num, week_data):
             json.dump(week_data, f, indent=4)
         return True
     except IOError as e:
-        logging.error(f"Error saving week {week_num}: {e}")
+        logger.error(f"Error saving week {week_num}: {e}")
         return False
 
 def get_current_week():
@@ -114,30 +132,65 @@ def get_current_week():
     return max(1, weeks_diff + 1)
 
 def update_games_on_startup():
-    """Fetch latest game data on startup."""
+    """Fetch latest game data on startup with enhanced error handling."""
     try:
-        logging.info("Fetching latest NFL games...")
-        api_key = "49443bdef32b9d521170da50423e18de"
+        logger.info("Starting game update process...")
+        
+        # Get API key from environment variable first, fall back to hardcoded
+        api_key = os.environ.get('ODDS_API_KEY', "49443bdef32b9d521170da50423e18de")
+        
+        if not api_key:
+            raise ValueError("No API key found in environment or code")
+        
+        logger.info("Creating NFL API client...")
         client = NFLAPIClient(api_key)
         
+        logger.info("Calling API to scrape games...")
         games_df = client.scrape()
         
-        if not games_df.empty:
-            # Convert datetime objects to strings for JSON serialization
-            games_df['Commence Time'] = games_df['Commence Time'].apply(lambda x: x.isoformat())
-            new_games = games_df.to_dict('records')
-            save_games(new_games)
-            logging.info(f"Successfully updated {len(new_games)} games.")
-        else:
-            logging.warning("No games fetched. Using cached data if available.")
-            if not os.path.exists(GAMES_FILE):
-                save_games([])
-            
+        if games_df is None:
+            raise ValueError("API returned None - check API connectivity")
+        
+        if games_df.empty:
+            logger.warning("API returned empty DataFrame")
+            # Create empty games file so app doesn't crash
+            save_games([])
+            return
+        
+        logger.info(f"API returned {len(games_df)} games")
+        
+        # Convert datetime objects to strings for JSON serialization
+        # Check if 'Commence Time' column contains datetime objects or strings
+        if 'Commence Time' in games_df.columns:
+            # Only convert if it's actually datetime objects, not strings
+            if not games_df.empty and hasattr(games_df['Commence Time'].iloc[0], 'isoformat'):
+                games_df['Commence Time'] = games_df['Commence Time'].apply(
+                    lambda x: x.isoformat() if hasattr(x, 'isoformat') else str(x)
+                )
+            # If it's already strings, leave them as is
+        
+        new_games = games_df.to_dict('records')
+        save_games(new_games)
+        logger.info(f"Successfully updated {len(new_games)} games.")
+        
     except Exception as e:
-        logging.error(f"Error during game update: {e}")
+        logger.error(f"Error during game update: {e}")
+        logger.error(f"Full traceback: {traceback.format_exc()}")
+        
+        # Try to create an empty games file so the app can still start
+        try:
+            if not os.path.exists(GAMES_FILE):
+                logger.info("Creating empty games file to allow app startup")
+                save_games([])
+        except Exception as save_error:
+            logger.error(f"Could not create empty games file: {save_error}")
 
-# Update games on startup
-update_games_on_startup()
+# Only update games on startup if we're not in a test environment
+if not os.environ.get('TESTING'):
+    logger.info("App starting - attempting to update games...")
+    update_games_on_startup()
+else:
+    logger.info("Testing mode - skipping game update")
 
 @app.route('/')
 def index():
@@ -146,19 +199,53 @@ def index():
 @app.route('/api/games')
 def get_games():
     """API endpoint to get current week's games."""
-    games = load_games()
-    return jsonify(games)
+    try:
+        games = load_games()
+        logger.info(f"Returning {len(games)} games via API")
+        return jsonify(games)
+    except Exception as e:
+        logger.error(f"Error in get_games: {e}")
+        return jsonify({'error': 'Failed to load games', 'details': str(e)}), 500
 
 @app.route('/api/games/refresh', methods=['POST'])
 def refresh_games():
     """Force refresh games from API."""
     try:
+        logger.info("Manual refresh requested")
         update_games_on_startup()
         games = load_games()
-        return jsonify({'status': 'success', 'games': games, 'count': len(games)})
+        
+        # Return games array directly to match frontend expectations
+        return jsonify(games)
     except Exception as e:
-        logging.error(f"Error refreshing games: {e}")
-        return jsonify({'status': 'error', 'message': str(e)}), 500
+        logger.error(f"Error refreshing games: {e}")
+        logger.error(f"Full traceback: {traceback.format_exc()}")
+        return jsonify({
+            'status': 'error', 
+            'message': str(e),
+            'traceback': traceback.format_exc() if app.debug else None
+        }), 500
+
+@app.route('/api/health')
+def health_check():
+    """Health check endpoint for Railway."""
+    try:
+        games = load_games()
+        return jsonify({
+            'status': 'healthy',
+            'games_count': len(games),
+            'api_key_set': bool(os.environ.get('ODDS_API_KEY')),
+            'files_exist': {
+                'games': os.path.exists(GAMES_FILE),
+                'picks': os.path.exists(PICKS_FILE),
+                'results': os.path.exists(RESULTS_FILE)
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'status': 'unhealthy',
+            'error': str(e)
+        }), 500
 
 @app.route('/api/picks', methods=['GET', 'POST'])
 def handle_picks():
@@ -282,7 +369,7 @@ def finalize_week(week_num):
             return jsonify({'status': 'error', 'message': 'Failed to save week data'}), 500
             
     except Exception as e:
-        logging.error(f"Error finalizing week {week_num}: {e}")
+        logger.error(f"Error finalizing week {week_num}: {e}")
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 @app.route('/api/weeks')
@@ -422,8 +509,10 @@ def save_override():
         return jsonify({'status': 'success'}), 200
         
     except Exception as e:
-        logging.error(f"Error saving override: {e}")
+        logger.error(f"Error saving override: {e}")
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=os.environ.get('PORT', 5000))
+    port = int(os.environ.get('PORT', 5000))
+    logger.info(f"Starting Flask app on port {port}")
+    app.run(host='0.0.0.0', port=port)
