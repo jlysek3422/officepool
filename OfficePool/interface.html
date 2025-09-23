@@ -162,7 +162,151 @@
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
+        /* Week Controls */
+        .week-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: var(--secondary-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
 
+        .week-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .week-dropdown {
+            padding: 8px 12px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 14px;
+            min-width: 120px;
+        }
+
+        .week-dropdown:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .override-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .override-btn {
+            padding: 8px 16px;
+            background: var(--accent-red);
+            border: none;
+            border-radius: 6px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .override-btn:hover {
+            background: #e74c3c;
+        }
+
+        .override-btn.active {
+            background: var(--accent-yellow);
+            color: black;
+        }
+
+        .override-mode {
+            border: 2px solid var(--accent-yellow) !important;
+            background: rgba(255, 167, 38, 0.1) !important;
+        }
+
+        .pick-override-controls {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            padding: 10px;
+            background: var(--card-bg);
+            border-radius: 6px;
+            margin-top: 10px;
+        }
+
+        .pick-override-controls.show {
+            display: flex;
+        }
+
+        .team-select {
+            padding: 6px 10px;
+            background: var(--secondary-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-size: 12px;
+        }
+
+        .confidence-override {
+            width: 60px;
+            padding: 6px 8px;
+            background: var(--secondary-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-primary);
+            text-align: center;
+            font-size: 12px;
+        }
+
+        .save-override-btn {
+            padding: 6px 12px;
+            background: var(--accent-green);
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .week-summary {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 2px solid var(--accent-blue);
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .summary-item {
+            text-align: center;
+            padding: 10px;
+            background: var(--secondary-bg);
+            border-radius: 6px;
+        }
+
+        .summary-score {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--accent-green);
+        }
+
+        .summary-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .pick-display.overridden {
+            border: 2px solid var(--accent-yellow);
+        }
         .progress-bar {
             width: 100px;
             height: 6px;
@@ -742,6 +886,60 @@
 
         <!-- Results Tab -->
         <div class="tab-content" id="results-content">
+            <!-- Week Controls -->
+            <div class="week-controls">
+                <div class="week-selector">
+                    <label for="week-dropdown">View Week:</label>
+                    <select id="week-dropdown" class="week-dropdown" onchange="switchWeek()">
+                        <option value="current">Current Week</option>
+                        <!-- Weeks will be populated dynamically -->
+                    </select>
+                </div>
+                
+                <div class="override-controls">
+                    <button class="override-btn" id="override-btn" onclick="toggleOverrideMode()">
+                        Override Mode: OFF
+                    </button>
+                    <span style="font-size: 12px; color: var(--text-secondary);">
+                        Use override mode to add missing picks for absent players
+                    </span>
+                </div>
+            </div>
+
+            <!-- Week Summary -->
+            <div class="week-summary" id="week-summary">
+                <div class="summary-title" style="text-align: center; font-size: 18px; font-weight: 600; color: var(--accent-yellow);">
+                    Week Results Summary
+                </div>
+                <div class="summary-grid">
+                    <div class="summary-item">
+                        <div class="summary-score" id="summary-jarrett-score">0</div>
+                        <div class="summary-label">Jarrett</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-score" id="summary-connor-score">0</div>
+                        <div class="summary-label">Connor</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-score" id="summary-dad-score">0</div>
+                        <div class="summary-label">Dad</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-score" id="summary-team-score">0</div>
+                        <div class="summary-label">Team</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-score" id="summary-games-completed">0</div>
+                        <div class="summary-label">Games Complete</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-score" id="summary-total-games">0</div>
+                        <div class="summary-label">Total Games</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Keep your existing results summary and table structure -->
             <div class="results-summary" id="results-summary" style="display: none;">
                 <div class="summary-title">Season Results</div>
                 <div class="summary-stats">
@@ -777,12 +975,14 @@
                     <!-- Results will be loaded here -->
                 </div>
             </div>
-            
             <div class="submit-section" id="submit-section-results" style="display: none;">
                 <button class="submit-btn ready" onclick="saveResults()">Save Results</button>
             </div>
         </div>
     </div>
+
+    <!-- Share Modal -->
+
 
     <!-- Share Modal -->
     <div class="share-modal" id="share-modal">
@@ -799,6 +999,10 @@
 
     <script>
         let games = [];
+        let currentWeekView = 'current';
+        let overrideMode = false;
+        let weekHistory = {};
+        let currentWeekData = {};
         let currentPlayer = 'Jarrett';
         let picks = {
             Jarrett: {},
@@ -811,7 +1015,7 @@
             try {
                 showNotification('Loading games...', 'info');
                 
-                const response = await fetch('/api/games');
+                const response = await fetch('/api/games/refresh', { method: 'POST' });
                 
                 if (!response.ok) {
                     throw new Error(`Failed to load games: ${response.status}`);
@@ -912,7 +1116,7 @@
             try {
                 showNotification('Refreshing games only...', 'info');
                 
-                const response = await fetch('/api/games');
+                const response = await fetch('/api/games/refresh', { method: 'POST' });
                 
                 if (!response.ok) {
                     throw new Error(`Failed to load games: ${response.status}`);
@@ -920,11 +1124,11 @@
                 
                 const data = await response.json();
                 
-                if (!Array.isArray(data) || data.length === 0) {
+                if (!data.games || !Array.isArray(data.games) || data.games.length === 0) {
                     throw new Error('No games found or invalid data format.');
                 }
                 
-                games = data;
+                games = data.games;
                 picks = currentPicks;
                 results = currentResults;
                 
@@ -1293,115 +1497,110 @@
             table.style.display = 'block';
             submitSection.style.display = 'block';
         }
-
         function renderResults() {
             const container = document.getElementById('results-container');
-            const summary = document.getElementById('results-summary');
             const table = document.getElementById('results-table');
-            const submitSection = document.getElementById('submit-section-results');
             
             container.innerHTML = '';
             
-            // Check if games are loaded
-            if (games.length === 0) {
+            // Use current week data or historical data
+            const displayData = currentWeekView === 'current' ? getCurrentWeekData() : weekHistory[currentWeekView];
+            
+            if (!displayData || !displayData.games || displayData.games.length === 0) {
                 container.innerHTML = `
                     <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
-                        <h3>No games loaded</h3>
-                        <p>Load games first to track results.</p>
+                        <h3>No data available for this week</h3>
+                        <p>Select a different week or load current games.</p>
                     </div>
                 `;
                 return;
             }
 
-            // Initialize scores object
             let scores = { Jarrett: 0, Connor: 0, Dad: 0, Team: 0 };
+            let gamesCompleted = 0;
 
-            // Loop through each game to create results rows
-            games.forEach(game => {
-                const teamPicks = calculateTeamPicks();
-                const teamPick = teamPicks[game.id];
-                const winner = results[game.id];
+            displayData.games.forEach(game => {
+                const teamPick = displayData.teamPicks?.[game.id];
+                const winner = displayData.results?.[game.id];
                 
                 const row = document.createElement('div');
-                row.className = 'game-row results-row';
+                row.className = `game-row ${overrideMode ? 'override-mode' : ''}`;
                 
-                // Get picks for each player for this game
-                const jarrettPick = picks.Jarrett[game.id];
-                const connorPick = picks.Connor[game.id];
-                const dadPick = picks.Dad[game.id];
+                const jarrettPick = displayData.picks?.Jarrett[game.id];
+                const connorPick = displayData.picks?.Connor[game.id];
+                const dadPick = displayData.picks?.Dad[game.id];
                 
-                // Initialize result classes for styling
                 let jarrettResult = '', connorResult = '', dadResult = '', teamResult = '';
                 
-                // Calculate if picks are correct and update scores
-                if (winner && jarrettPick?.team) {
-                    const correct = jarrettPick.team === winner;
-                    jarrettResult = correct ? 'correct' : 'incorrect';
-                    if (correct) scores.Jarrett += parseInt(jarrettPick.confidence || 0);
-                }
-                
-                if (winner && connorPick?.team) {
-                    const correct = connorPick.team === winner;
-                    connorResult = correct ? 'correct' : 'incorrect';
-                    if (correct) scores.Connor += parseInt(connorPick.confidence || 0);
-                }
-                
-                if (winner && dadPick?.team) {
-                    const correct = dadPick.team === winner;
-                    dadResult = correct ? 'correct' : 'incorrect';
-                    if (correct) scores.Dad += parseInt(dadPick.confidence || 0);
-                }
-                
-                // Calculate if picks are correct and update scores
-                if (winner && teamPick?.pick) {
-                    const correct = teamPick.pick === winner;
-                    teamResult = correct ? 'correct' : 'incorrect';
-                    if (correct) {
-                        // Get the actual team pick with final confidence points from calculateTeamPicks()
-                        const teamPicks = calculateTeamPicks();
-                        const finalTeamPick = teamPicks[game.id];
-                        scores.Team += parseInt(finalTeamPick?.confidence || 0);
+                // Calculate results and scores
+                if (winner) {
+                    gamesCompleted++;
+                    
+                    if (jarrettPick?.team) {
+                        const correct = jarrettPick.team === winner;
+                        jarrettResult = correct ? 'correct' : 'incorrect';
+                        if (correct) scores.Jarrett += parseInt(jarrettPick.confidence || 0);
+                    }
+                    
+                    if (connorPick?.team) {
+                        const correct = connorPick.team === winner;
+                        connorResult = correct ? 'correct' : 'incorrect';
+                        if (correct) scores.Connor += parseInt(connorPick.confidence || 0);
+                    }
+                    
+                    if (dadPick?.team) {
+                        const correct = dadPick.team === winner;
+                        dadResult = correct ? 'correct' : 'incorrect';
+                        if (correct) scores.Dad += parseInt(dadPick.confidence || 0);
+                    }
+                    
+                    if (teamPick?.pick) {
+                        const correct = teamPick.pick === winner;
+                        teamResult = correct ? 'correct' : 'incorrect';
+                        if (correct) scores.Team += parseInt(teamPick.confidence || 0);
                     }
                 }
                 
-                // Create the row HTML with proper game property names and winner buttons
+                // Add override indicators
+                const jarrettOverride = jarrettPick?.overridden ? 'overridden' : '';
+                const connorOverride = connorPick?.overridden ? 'overridden' : '';
+                const dadOverride = dadPick?.overridden ? 'overridden' : '';
+                
                 row.innerHTML = `
                     <div class="game-info">
                         <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
                         <div class="game-time">${new Date(game['Commence Time']).toLocaleDateString()}</div>
                     </div>
-                    <div class="pick-display ${jarrettResult}">
+                    <div class="pick-display ${jarrettResult} ${jarrettOverride}">
                         ${jarrettPick ? `${jarrettPick.team} (${jarrettPick.confidence || '?'})` : 'No pick'}
+                        ${overrideMode && currentWeekView === 'current' ? createOverrideControls('Jarrett', game.id, game) : ''}
                     </div>
-                    <div class="pick-display ${connorResult}">
+                    <div class="pick-display ${connorResult} ${connorOverride}">
                         ${connorPick ? `${connorPick.team} (${connorPick.confidence || '?'})` : 'No pick'}
+                        ${overrideMode && currentWeekView === 'current' ? createOverrideControls('Connor', game.id, game) : ''}
                     </div>
-                    <div class="pick-display ${dadResult}">
+                    <div class="pick-display ${dadResult} ${dadOverride}">
                         ${dadPick ? `${dadPick.team} (${dadPick.confidence || '?'})` : 'No pick'}
+                        ${overrideMode && currentWeekView === 'current' ? createOverrideControls('Dad', game.id, game) : ''}
                     </div>
                     <div class="pick-display ${teamResult}">
                         ${teamPick ? `${teamPick.pick} (${teamPick.confidence})` : 'TBD'}
                     </div>
                     <div class="winner-selector">
-                        <button class="winner-btn ${winner === game['Away Team'] ? 'selected' : ''}" 
-                                onclick="setWinner('${game.id}', '${game['Away Team']}')">${game['Away Team']}</button>
-                        <button class="winner-btn ${winner === game['Home Team'] ? 'selected' : ''}" 
-                                onclick="setWinner('${game.id}', '${game['Home Team']}')">${game['Home Team']}</button>
+                        ${currentWeekView === 'current' ? `
+                            <button class="winner-btn ${winner === game['Away Team'] ? 'selected' : ''}" 
+                                    onclick="setWinner('${game.id}', '${game['Away Team']}')">${game['Away Team']}</button>
+                            <button class="winner-btn ${winner === game['Home Team'] ? 'selected' : ''}" 
+                                    onclick="setWinner('${game.id}', '${game['Home Team']}')">${game['Home Team']}</button>
+                        ` : `<span style="color: var(--text-secondary);">${winner || 'TBD'}</span>`}
                     </div>
                 `;
                 container.appendChild(row);
             });
             
-            // Update score display in the summary section
-            document.getElementById('jarrett-score').textContent = scores.Jarrett;
-            document.getElementById('connor-score').textContent = scores.Connor;
-            document.getElementById('dad-score').textContent = scores.Dad;
-            document.getElementById('team-score').textContent = scores.Team;
-            
-            // Show all the UI elements
-            summary.style.display = 'block';
+            // Update summary
+            updateWeekSummary(scores, gamesCompleted, displayData.games.length);
             table.style.display = 'block';
-            submitSection.style.display = 'block';
         }
 
         function setWinner(gameId, winner) {
@@ -1425,6 +1624,141 @@
             if (document.getElementById('results-content').classList.contains('active')) {
                 renderResults();
             }
+        }
+        function createOverrideControls(player, gameId, game) {
+            return `
+                <div class="pick-override-controls" id="override-${player}-${gameId}">
+                    <select class="team-select" id="team-${player}-${gameId}">
+                        <option value="">Select Team</option>
+                        <option value="${game['Away Team']}">${game['Away Team']}</option>
+                        <option value="${game['Home Team']}">${game['Home Team']}</option>
+                    </select>
+                    <input type="number" class="confidence-override" id="conf-${player}-${gameId}" 
+                        placeholder="Conf" min="1" max="16">
+                    <button class="save-override-btn" onclick="saveOverride('${player}', '${gameId}')">Save</button>
+                </div>
+            `;
+        }
+
+        function toggleOverrideMode() {
+            overrideMode = !overrideMode;
+            const btn = document.getElementById('override-btn');
+            
+            if (overrideMode) {
+                btn.textContent = 'Override Mode: ON';
+                btn.classList.add('active');
+                document.querySelectorAll('.pick-override-controls').forEach(el => el.classList.add('show'));
+            } else {
+                btn.textContent = 'Override Mode: OFF';
+                btn.classList.remove('active');
+                document.querySelectorAll('.pick-override-controls').forEach(el => el.classList.remove('show'));
+            }
+        }
+
+        function saveOverride(player, gameId) {
+            const teamSelect = document.getElementById(`team-${player}-${gameId}`);
+            const confInput = document.getElementById(`conf-${player}-${gameId}`);
+            
+            const team = teamSelect.value;
+            const confidence = parseInt(confInput.value);
+            
+            if (!team || !confidence || confidence < 1 || confidence > 16) {
+                alert('Please select a team and enter confidence (1-16)');
+                return;
+            }
+            
+            // Check if confidence is already used by this player
+            const currentPicks = getCurrentPlayerPicks(player);
+            const usedConfidences = Object.values(currentPicks)
+                .filter(pick => pick.gameId !== gameId)
+                .map(pick => parseInt(pick.confidence))
+                .filter(conf => conf);
+            
+            if (usedConfidences.includes(confidence)) {
+                alert(`Confidence ${confidence} is already used by ${player}!`);
+                return;
+            }
+            
+            // Save override pick
+            if (!picks[player]) picks[player] = {};
+            picks[player][gameId] = {
+                team: team,
+                confidence: confidence,
+                overridden: true,
+                overriddenAt: new Date().toISOString()
+            };
+            
+            // Submit to server
+            submitPicksToServer();
+            
+            // Re-render results
+            renderResults();
+            
+            alert(`Override saved for ${player}: ${team} (${confidence})`);
+        }
+
+        function getCurrentPlayerPicks(player) {
+            return picks[player] || {};
+        }
+
+        function switchWeek() {
+            const dropdown = document.getElementById('week-dropdown');
+            currentWeekView = dropdown.value;
+            
+            if (currentWeekView !== 'current' && !weekHistory[currentWeekView]) {
+                loadWeekHistory(currentWeekView);
+            }
+            
+            renderResults();
+        }
+
+        function updateWeekSummary(scores, completed, total) {
+            document.getElementById('summary-jarrett-score').textContent = scores.Jarrett;
+            document.getElementById('summary-connor-score').textContent = scores.Connor;
+            document.getElementById('summary-dad-score').textContent = scores.Dad;
+            document.getElementById('summary-team-score').textContent = scores.Team;
+            document.getElementById('summary-games-completed').textContent = completed;
+            document.getElementById('summary-total-games').textContent = total;
+        }
+
+        async function loadWeekHistory(weekNum) {
+            try {
+                const response = await fetch(`/api/week/${weekNum}`);
+                if (response.ok) {
+                    weekHistory[weekNum] = await response.json();
+                } else {
+                    weekHistory[weekNum] = { games: [], picks: {}, results: {}, teamPicks: {} };
+                }
+            } catch (error) {
+                console.error('Error loading week history:', error);
+                weekHistory[weekNum] = { games: [], picks: {}, results: {}, teamPicks: {} };
+            }
+        }
+
+        function populateWeekDropdown() {
+            const dropdown = document.getElementById('week-dropdown');
+            const currentWeek = getCurrentWeek();
+            
+            // Clear existing options except current
+            dropdown.innerHTML = '<option value="current">Current Week</option>';
+            
+            // Add historical weeks (example: weeks 1-18)
+            for (let i = 1; i <= 18; i++) {
+                if (i <= currentWeek) {
+                    const option = document.createElement('option');
+                    option.value = i;
+                    option.textContent = `Week ${i}`;
+                    dropdown.appendChild(option);
+                }
+            }
+        }
+
+        function getCurrentWeek() {
+            // Calculate current NFL week - simplified version
+            const now = new Date();
+            const seasonStart = new Date('2024-09-05'); // Adjust to actual season start
+            const weeksDiff = Math.floor((now - seasonStart) / (7 * 24 * 60 * 60 * 1000));
+            return Math.max(1, weeksDiff + 1);
         }
         // Update reset functions to only clear server data
         function resetPlayerPicks() {
@@ -1617,13 +1951,6 @@
             } catch (error) {
                 console.log('No server results found');
             }
-        }
-        function getCurrentWeek() {
-            // Simple week calculation - you might want to make this more sophisticated
-            const now = new Date();
-            const seasonStart = new Date('2025-09-01'); // Adjust to actual season start
-            const weeksDiff = Math.floor((now - seasonStart) / (7 * 24 * 60 * 60 * 1000));
-            return Math.max(1, weeksDiff + 1);
         }
 
         async function lockCompletedGames() {
@@ -1825,12 +2152,14 @@
                 hideShareModal();
             }
         });
-
+        
+        // Find your existing DOMContentLoaded and add this line
         document.addEventListener('DOMContentLoaded', () => {
             window.initialDataLoaded = false;
             loadGames().then(() => {
-                lockCompletedGames(); // Lock games on initial load too
+                lockCompletedGames();
             });
+            populateWeekDropdown(); // Add this line
         });
     </script>
 </body>

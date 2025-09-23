@@ -1,11 +1,11 @@
-# nfl.py - Using The Odds API
+# nfl.py - Using The Odds API with better game filtering
 import pandas as pd
 import requests
 import logging
 import os
 import json
 from datetime import datetime, timedelta
-from dateutil import tz # You'll need to add this to your requirements.txt
+from dateutil import tz
 
 try:
     from config import PARTICIPANTS
@@ -33,10 +33,7 @@ class NFLAPIClient:
             return 0
 
     def calculate_fair_probabilities(self, home_price, away_price):
-        """
-        Calculate fair probabilities from the best odds,
-        removing overround (vig).
-        """
+        """Calculate fair probabilities removing vig"""
         home_implied = self.odds_to_probability(home_price)
         away_implied = self.odds_to_probability(away_price)
         
@@ -52,21 +49,34 @@ class NFLAPIClient:
 
     def format_commence_time(self, iso_time_str):
         """Converts an ISO 8601 timestamp to a readable local format."""
-        # Parse the ISO 8601 string, which includes a timezone
         dt_object = datetime.fromisoformat(iso_time_str.replace('Z', '+00:00'))
-        
-        # Convert to a local timezone (e.g., Chicago)
         local_tz = tz.gettz("America/Chicago")
         local_dt = dt_object.astimezone(local_tz)
-
-        # Return a formatted string, e.g., "Thu, Sep 18"
         return local_dt.strftime("%a, %b %d")
 
+    def get_current_nfl_week_range(self):
+        """
+        Get the current NFL week's date range.
+        This is more accurate than simple date math.
+        """
+        now = datetime.now()
+        
+        # NFL season typically runs Sep-Feb
+        # Week boundaries are usually Tuesday-Monday
+        
+        # Find the most recent Tuesday
+        days_since_tuesday = (now.weekday() - 1) % 7
+        week_start = now - timedelta(days=days_since_tuesday)
+        week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
+        
+        # Week ends the following Monday
+        week_end = week_start + timedelta(days=6, hours=23, minutes=59, seconds=59)
+        
+        logger.info(f"Looking for games from {week_start} to {week_end}")
+        return week_start, week_end
+
     def scrape(self):
-        """
-        Fetches NFL odds from The Odds API, finds the best moneyline price
-        from a list of bookmakers, and returns a DataFrame.
-        """
+        """Fetch NFL odds and filter for current week"""
         params = {
             'api_key': self.api_key,
             'regions': 'us',
@@ -80,19 +90,26 @@ class NFLAPIClient:
             response.raise_for_status()
 
             data = response.json()
-            logger.info(f"Successfully fetched {len(data)} games.")
+            logger.info(f"API returned {len(data)} total games")
 
             games_data = []
+            week_start, week_end = self.get_current_nfl_week_range()
             
             for game in data:
                 home_team = game['home_team']
                 away_team = game['away_team']
-                commence_time = game['commence_time']
+                commence_time_str = game['commence_time']
+                commence_time = datetime.fromisoformat(commence_time_str.replace('Z', '+00:00'))
+                
+                # Filter games to current week range
+                if not (week_start <= commence_time <= week_end):
+                    continue
                 
                 best_odds = {}
                 best_odds[home_team] = -999999
                 best_odds[away_team] = -999999
                 
+                # Get best odds from available bookmakers
                 for bookmaker in game['bookmakers']:
                     if bookmaker['key'] in self.bookmakers_to_use:
                         for market in bookmaker['markets']:
@@ -104,47 +121,36 @@ class NFLAPIClient:
                                     if price > best_odds[team_name]:
                                         best_odds[team_name] = price
                                         
+                # Only include games with valid odds
                 if best_odds[home_team] != -999999 and best_odds[away_team] != -999999:
                     away_prob, home_prob = self.calculate_fair_probabilities(best_odds[away_team], best_odds[home_team])
 
                     game_info = {
                         'id': game['id'],
                         'Game': f"{away_team} @ {home_team}",
-                        'Date': self.format_commence_time(commence_time),
-                        'Commence Time': commence_time,
+                        'Date': self.format_commence_time(commence_time_str),
+                        'Commence Time': commence_time_str,
                         'Away Team': away_team,
                         'Home Team': home_team,
                         'Win Prob Away': f"{away_prob:.1%}",
                         'Win Prob Home': f"{home_prob:.1%}"
                     }
                     
+                    # Add empty pick columns
                     for participant in PARTICIPANTS:
                         game_info[f'{participant}_Pick'] = ''
                         game_info[f'{participant}_Confidence'] = ''
                     
                     games_data.append(game_info)
+                    logger.info(f"Added: {away_team} @ {home_team} on {self.format_commence_time(commence_time_str)}")
                 
+            logger.info(f"Filtered to {len(games_data)} games for current week")
+            
             if games_data:
                 df = pd.DataFrame(games_data)
-                
-                df['Commence Time'] = pd.to_datetime(df['Commence Time'])
-                
-                today = datetime.now().date()
-                weekday = today.weekday()
-                
-                if weekday < 2:
-                    start_of_week = today - timedelta(days=weekday + 2)
-                else:
-                    start_of_week = today - timedelta(days=weekday - 2)
-
-                end_of_week = start_of_week + timedelta(days=6)
-                
-                logger.info(f"Filtering for games between {start_of_week.strftime('%Y-%m-%d')} and {end_of_week.strftime('%Y-%m-%d')}")
-                
-                df_filtered = df[(df['Commence Time'].dt.date >= start_of_week) & (df['Commence Time'].dt.date <= end_of_week)].copy()
-                
-                return df_filtered
+                return df
             else:
+                logger.warning("No games found for current week")
                 return pd.DataFrame()
         
         except requests.exceptions.RequestException as e:
@@ -166,7 +172,7 @@ def main():
         return
     
     print(f"\n✅ Successfully fetched {len(df)} games from The Odds API")
-    print("\nClean games list:")
+    print("\nCurrent week games:")
     print("-" * 50)
     
     for _, row in df.iterrows():
