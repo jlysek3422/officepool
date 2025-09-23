@@ -489,6 +489,8 @@ def getCurrentWeekData():
         'results': results,
         'teamPicks': team_picks
     }
+
+def calculate_week_scores(games, picks, results, team_picks):
     """Calculate scores for all participants and team."""
     scores = {participant: 0 for participant in PARTICIPANTS}
     scores['Team'] = 0

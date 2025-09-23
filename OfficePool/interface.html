@@ -1109,6 +1109,7 @@
             updateSharedViews();
             autoSyncToServer(); // Auto-save to server
         }
+        // Replace your existing refreshGamesOnly function with this corrected version
         async function refreshGamesOnly() {
             const currentPicks = JSON.parse(JSON.stringify(picks));
             const currentResults = JSON.parse(JSON.stringify(results));
@@ -1124,11 +1125,12 @@
                 
                 const data = await response.json();
                 
-                if (!data.games || !Array.isArray(data.games) || data.games.length === 0) {
+                // The API now returns games array directly, not wrapped in an object
+                if (!Array.isArray(data) || data.length === 0) {
                     throw new Error('No games found or invalid data format.');
                 }
                 
-                games = data.games;
+                games = data; // Use data directly since it's now the games array
                 picks = currentPicks;
                 results = currentResults;
                 
