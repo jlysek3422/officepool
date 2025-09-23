@@ -1279,7 +1279,33 @@
             updateTeamPicksStats();
             renderTeamPicks();
         }
-
+        // Function to load current week data when Results tab is opened
+        async function loadCurrentWeekForResults() {
+            try {
+                const response = await fetch('/api/current-week-data');
+                if (response.ok) {
+                    currentWeekData = await response.json();
+                } else {
+                    // Fallback to local data
+                    currentWeekData = {
+                        games: games,
+                        picks: picks,
+                        results: results,
+                        teamPicks: calculateTeamPicks()
+                    };
+                }
+            } catch (error) {
+                console.error('Error loading current week data:', error);
+                // Use local data as fallback
+                currentWeekData = {
+                    games: games,
+                    picks: picks,
+                    results: results,
+                    teamPicks: calculateTeamPicks()
+                };
+            }
+        }
+        // Update the showResults function to load current week data
         function showResults() {
             document.querySelectorAll('.player-tab').forEach(tab => {
                 tab.classList.remove('active');
@@ -1292,7 +1318,10 @@
             document.getElementById('team-picks-content').classList.remove('active');
             document.getElementById('results-content').classList.add('active');
             
-            renderResults();
+            // Load current week data and render results
+            loadCurrentWeekForResults().then(() => {
+                renderResults();
+            });
         }
 
         function renderSharedPicks() {
@@ -1500,6 +1529,7 @@
         function renderResults() {
             const container = document.getElementById('results-container');
             const table = document.getElementById('results-table');
+            const submitSection = document.getElementById('submit-section-results');
             
             container.innerHTML = '';
             
@@ -1526,11 +1556,12 @@
                 const row = document.createElement('div');
                 row.className = `game-row ${overrideMode ? 'override-mode' : ''}`;
                 
-                const jarrettPick = displayData.picks?.Jarrett[game.id];
-                const connorPick = displayData.picks?.Connor[game.id];
-                const dadPick = displayData.picks?.Dad[game.id];
+                const jarrettPick = displayData.picks?.Jarrett?.[game.id];
+                const connorPick = displayData.picks?.Connor?.[game.id];
+                const dadPick = displayData.picks?.Dad?.[game.id];
                 
                 let jarrettResult = '', connorResult = '', dadResult = '', teamResult = '';
+                let jarrettPoints = 0, connorPoints = 0, dadPoints = 0, teamPoints = 0;
                 
                 // Calculate results and scores
                 if (winner) {
@@ -1539,25 +1570,37 @@
                     if (jarrettPick?.team) {
                         const correct = jarrettPick.team === winner;
                         jarrettResult = correct ? 'correct' : 'incorrect';
-                        if (correct) scores.Jarrett += parseInt(jarrettPick.confidence || 0);
+                        if (correct) {
+                            jarrettPoints = parseInt(jarrettPick.confidence || 0);
+                            scores.Jarrett += jarrettPoints;
+                        }
                     }
                     
                     if (connorPick?.team) {
                         const correct = connorPick.team === winner;
                         connorResult = correct ? 'correct' : 'incorrect';
-                        if (correct) scores.Connor += parseInt(connorPick.confidence || 0);
+                        if (correct) {
+                            connorPoints = parseInt(connorPick.confidence || 0);
+                            scores.Connor += connorPoints;
+                        }
                     }
                     
                     if (dadPick?.team) {
                         const correct = dadPick.team === winner;
                         dadResult = correct ? 'correct' : 'incorrect';
-                        if (correct) scores.Dad += parseInt(dadPick.confidence || 0);
+                        if (correct) {
+                            dadPoints = parseInt(dadPick.confidence || 0);
+                            scores.Dad += dadPoints;
+                        }
                     }
                     
                     if (teamPick?.pick) {
                         const correct = teamPick.pick === winner;
                         teamResult = correct ? 'correct' : 'incorrect';
-                        if (correct) scores.Team += parseInt(teamPick.confidence || 0);
+                        if (correct) {
+                            teamPoints = parseInt(teamPick.confidence || 0);
+                            scores.Team += teamPoints;
+                        }
                     }
                 }
                 
@@ -1566,25 +1609,36 @@
                 const connorOverride = connorPick?.overridden ? 'overridden' : '';
                 const dadOverride = dadPick?.overridden ? 'overridden' : '';
                 
+                // Format the pick display to show pick, confidence, and points earned
+                const formatPickDisplay = (pick, result, points) => {
+                    if (!pick) return 'No pick';
+                    
+                    let display = `${pick.team} (${pick.confidence || '?'})`;
+                    if (points > 0) {
+                        display += ` +${points}pts`;
+                    }
+                    return display;
+                };
+                
                 row.innerHTML = `
                     <div class="game-info">
                         <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
                         <div class="game-time">${new Date(game['Commence Time']).toLocaleDateString()}</div>
                     </div>
                     <div class="pick-display ${jarrettResult} ${jarrettOverride}">
-                        ${jarrettPick ? `${jarrettPick.team} (${jarrettPick.confidence || '?'})` : 'No pick'}
+                        ${formatPickDisplay(jarrettPick, jarrettResult, jarrettPoints)}
                         ${overrideMode && currentWeekView === 'current' ? createOverrideControls('Jarrett', game.id, game) : ''}
                     </div>
                     <div class="pick-display ${connorResult} ${connorOverride}">
-                        ${connorPick ? `${connorPick.team} (${connorPick.confidence || '?'})` : 'No pick'}
+                        ${formatPickDisplay(connorPick, connorResult, connorPoints)}
                         ${overrideMode && currentWeekView === 'current' ? createOverrideControls('Connor', game.id, game) : ''}
                     </div>
                     <div class="pick-display ${dadResult} ${dadOverride}">
-                        ${dadPick ? `${dadPick.team} (${dadPick.confidence || '?'})` : 'No pick'}
+                        ${formatPickDisplay(dadPick, dadResult, dadPoints)}
                         ${overrideMode && currentWeekView === 'current' ? createOverrideControls('Dad', game.id, game) : ''}
                     </div>
                     <div class="pick-display ${teamResult}">
-                        ${teamPick ? `${teamPick.pick} (${teamPick.confidence})` : 'TBD'}
+                        ${teamPick ? `${teamPick.pick} (${teamPick.confidence})` + (teamPoints > 0 ? ` +${teamPoints}pts` : '') : 'TBD'}
                     </div>
                     <div class="winner-selector">
                         ${currentWeekView === 'current' ? `
@@ -1601,8 +1655,39 @@
             // Update summary
             updateWeekSummary(scores, gamesCompleted, displayData.games.length);
             table.style.display = 'block';
+            
+            // Show submit section for current week results
+            if (currentWeekView === 'current') {
+                submitSection.style.display = 'block';
+            } else {
+                submitSection.style.display = 'none';
+            }
         }
-
+        // Enhanced function to get current week data with proper error handling
+        async function getCurrentWeekData() {
+            if (currentWeekData && Object.keys(currentWeekData).length > 0) {
+                return currentWeekData;
+            }
+            
+            // Fetch current week data from server
+            try {
+                const response = await fetch('/api/current-week-data');
+                if (response.ok) {
+                    currentWeekData = await response.json();
+                    return currentWeekData;
+                }
+            } catch (error) {
+                console.error('Error fetching current week data:', error);
+            }
+            
+            // Fallback: construct from current data
+            return {
+                games: games,
+                picks: picks,
+                results: results,
+                teamPicks: calculateTeamPicks()
+            };
+        }
         function setWinner(gameId, winner) {
             results[gameId] = winner;
             renderResults(); // Re-render to update scores

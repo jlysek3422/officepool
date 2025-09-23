@@ -450,7 +450,45 @@ def calculate_team_picks(games, picks):
     
     return team_picks
 
-def calculate_week_scores(games, picks, results, team_picks):
+@app.route('/api/current-week-data')
+def get_current_week_data():
+    """Get current week data formatted for results view."""
+    try:
+        games = load_games()
+        picks = load_picks()
+        results = load_results()
+        
+        # Calculate team picks for current week
+        team_picks = calculate_team_picks(games, picks) if games else {}
+        
+        current_week_data = {
+            'games': games,
+            'picks': picks,
+            'results': results,
+            'teamPicks': team_picks,
+            'week': 'current'
+        }
+        
+        return jsonify(current_week_data)
+    except Exception as e:
+        logger.error(f"Error getting current week data: {e}")
+        return jsonify({'error': str(e)}), 500
+
+def getCurrentWeekData():
+    """Get current week data in the format expected by results view."""
+    games = load_games()
+    picks = load_picks()
+    results = load_results()
+    
+    # Calculate team picks for current week
+    team_picks = calculate_team_picks(games, picks) if games else {}
+    
+    return {
+        'games': games,
+        'picks': picks,
+        'results': results,
+        'teamPicks': team_picks
+    }
     """Calculate scores for all participants and team."""
     scores = {participant: 0 for participant in PARTICIPANTS}
     scores['Team'] = 0
