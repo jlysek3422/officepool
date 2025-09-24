@@ -4,7 +4,7 @@ import os
 import json
 import logging
 from nfl import NFLAPIClient
-from datetime import datetime
+from datetime import datetime, timedelta
 import threading
 import traceback
 
@@ -35,7 +35,158 @@ logging.basicConfig(
     ]
 )
 logger = logging.getLogger(__name__)
-
+def get_nfl_week_info():
+    """
+    Calculate current NFL week and determine which week's data to show.
+    Returns info about current picking week and results viewing week.
+    """
+    from datetime import datetime, timedelta
+    
+    # NFL 2024 season started September 5, 2024 (Thursday)
+    season_start = datetime(2024, 9, 5)  # Week 1 Thursday
+    now = datetime.now()
+    
+    # Calculate days since season start
+    days_since_start = (now - season_start).days
+    
+    # NFL weeks run Thursday to Wednesday
+    # Week 1: Sept 5-11, Week 2: Sept 12-18, Week 3: Sept 19-25, etc.
+    current_week = (days_since_start // 7) + 1
+    
+    # Determine what day of the NFL week we're in (0=Thursday, 6=Wednesday)
+    # Thursday is the start of each NFL week
+    week_start = season_start + timedelta(weeks=current_week-1)
+    days_into_week = (now - week_start).days
+    
+    if days_into_week < 0:  # Before season starts
+        picking_week = 1
+        results_week = None
+    elif days_into_week <= 2:  # Thursday, Friday, Saturday - early in week
+        # Show current week for picking, previous week for results
+        picking_week = current_week
+        results_week = current_week - 1 if current_week > 1 else None
+    else:  # Sunday onwards - games starting/completed
+        # Show next week for picking, current week for results  
+        picking_week = current_week + 1
+        results_week = current_week
+    
+    return {
+        'current_nfl_week': current_week,
+        'picking_week': picking_week,
+        'results_week': results_week,
+        'days_into_week': days_into_week,
+        'season_week': current_week
+    }
+def get_week_date_range(week_number):
+    """Get the date range for a specific NFL week."""
+    season_start = datetime(2024, 9, 5)  # Week 1 Thursday
+    
+    # Calculate the start of the requested week
+    week_start = season_start + timedelta(weeks=week_number-1)
+    week_end = week_start + timedelta(days=6)
+    
+    return week_start, week_end
+def save_week_picks_automatically(week_number):
+    """Automatically save picks for a completed week."""
+    try:
+        # Check if this week's data already exists
+        week_file = get_week_file_path(week_number)
+        if os.path.exists(week_file):
+            return True  # Already saved
+        
+        # Get the games and picks for this specific week
+        week_start, week_end = get_week_date_range(week_number)
+        
+        # Load current games and filter for this week
+        all_games = load_games()
+        week_games = []
+        
+        for game in all_games:
+            # Handle both string and datetime formats for game commence time
+            if isinstance(game['Commence Time'], str):
+                game_time = datetime.fromisoformat(game['Commence Time'].replace('Z', '+00:00'))
+            else:
+                game_time = game['Commence Time']
+            
+            # Ensure game_time is timezone-aware
+            if game_time.tzinfo is None:
+                # If naive, assume it's UTC
+                from dateutil import tz
+                game_time = game_time.replace(tzinfo=tz.tzutc())
+            
+            # Convert week boundaries to timezone-aware for comparison
+            if week_start.tzinfo is None:
+                chicago_tz = tz.gettz("America/Chicago")
+                week_start = week_start.replace(tzinfo=chicago_tz)
+                week_end = week_end.replace(tzinfo=chicago_tz)
+            
+            # Convert game_time to same timezone as week boundaries
+            game_time = game_time.astimezone(week_start.tzinfo)
+            
+            if week_start <= game_time <= week_end:
+                week_games.append(game)
+        
+        if not week_games:
+            logger.info(f"No games found for week {week_number}")
+            return False  # No games for this week
+        
+        # Get picks and results
+        picks = load_picks()
+        results = load_results()
+        
+        # Calculate team picks for this week
+        team_picks = calculate_team_picks(week_games, picks)
+        
+        # Calculate scores
+        scores = calculate_week_scores(week_games, picks, results, team_picks)
+        
+        # Save week data
+        week_data = {
+            'week': week_number,
+            'games': week_games,
+            'picks': picks,
+            'results': results,
+            'teamPicks': team_picks,
+            'scores': scores,
+            'autoSavedAt': datetime.now().isoformat(),
+            'weekDateRange': {
+                'start': week_start.isoformat(),
+                'end': week_end.isoformat()
+            }
+        }
+        
+        return save_week_history(week_number, week_data)
+        
+    except Exception as e:
+        logger.error(f"Error auto-saving week {week_number}: {e}")
+        return False
+@app.route('/api/week-info')
+def get_week_info():
+    """Get current week information for frontend."""
+    try:
+        week_info = get_nfl_week_info()
+        
+        # Auto-save previous weeks if needed
+        if week_info['results_week']:
+            save_week_picks_automatically(week_info['results_week'])
+        
+        # Get list of available weeks
+        available_weeks = []
+        current_week = week_info['current_nfl_week']
+        
+        for week in range(1, current_week + 1):
+            week_file = get_week_file_path(week)
+            available_weeks.append({
+                'week': week,
+                'hasData': os.path.exists(week_file) or week == week_info['results_week']
+            })
+        
+        week_info['available_weeks'] = available_weeks
+        return jsonify(week_info)
+        
+    except Exception as e:
+        logger.error(f"Error getting week info: {e}")
+        return jsonify({'error': str(e)}), 500
 def load_games():
     """Load games from the JSON file."""
     if os.path.exists(GAMES_FILE):
@@ -317,8 +468,15 @@ def handle_results():
 
 @app.route('/api/week/<int:week_num>')
 def get_week_history(week_num):
-    """Get historical data for a specific week."""
+    """Get historical data for a specific week with auto-generation."""
+    # Try to load existing week data
     week_data = load_week_history(week_num)
+    
+    if not week_data:
+        # Try to auto-generate week data
+        if save_week_picks_automatically(week_num):
+            week_data = load_week_history(week_num)
+    
     if week_data:
         return jsonify(week_data)
     else:
@@ -551,7 +709,123 @@ def save_override():
     except Exception as e:
         logger.error(f"Error saving override: {e}")
         return jsonify({'status': 'error', 'message': str(e)}), 500
+@app.route('/api/backfill-week/<int:week_num>', methods=['POST'])
+def backfill_week_data(week_num):
+    """Backfill games and allow manual entry of picks for historical weeks."""
+    try:
+        logger.info(f"Backfilling week {week_num} data")
+        
+        # Get API key and create client
+        api_key = os.environ.get('ODDS_API_KEY', "49443bdef32b9d521170da50423e18de")
+        if not api_key:
+            return jsonify({'status': 'error', 'message': 'No API key available'}), 500
+        
+        # Create NFL client to get historical games
+        from nfl import NFLAPIClient
+        client = NFLAPIClient(api_key)
+        
+        # Get week date range
+        week_start, week_end = get_week_date_range(week_num)
+        logger.info(f"Getting games for week {week_num}: {week_start} to {week_end}")
+        
+        # Get all available games from API
+        games_df = client.scrape()
+        if games_df is None or games_df.empty:
+            return jsonify({'status': 'error', 'message': 'No games available from API'}), 500
+        
+        # Filter games to specific week
+        week_games = []
+        all_games = games_df.to_dict('records')
+        
+        for game in all_games:
+            game_time = datetime.fromisoformat(game['Commence Time'].replace('Z', '+00:00'))
+            
+            # Convert to Chicago timezone for comparison
+            from dateutil import tz
+            chicago_tz = tz.gettz("America/Chicago")
+            game_time = game_time.astimezone(chicago_tz)
+            
+            # Make week boundaries timezone-aware
+            if week_start.tzinfo is None:
+                week_start = week_start.replace(tzinfo=chicago_tz)
+                week_end = week_end.replace(tzinfo=chicago_tz)
+            
+            if week_start <= game_time <= week_end:
+                week_games.append(game)
+        
+        if not week_games:
+            return jsonify({'status': 'error', 'message': f'No games found for week {week_num}'}), 404
+        
+        logger.info(f"Found {len(week_games)} games for week {week_num}")
+        
+        # Create empty picks and results structure for manual entry
+        empty_picks = {participant: {} for participant in PARTICIPANTS}
+        empty_results = {}
+        
+        # Initialize team picks
+        team_picks = {}
+        
+        week_data = {
+            'week': week_num,
+            'games': week_games,
+            'picks': empty_picks,
+            'results': empty_results,
+            'teamPicks': team_picks,
+            'scores': {participant: 0 for participant in PARTICIPANTS + ['Team']},
+            'backfilledAt': datetime.now().isoformat(),
+            'weekDateRange': {
+                'start': week_start.isoformat(),
+                'end': week_end.isoformat()
+            }
+        }
+        
+        # Save the backfilled week data
+        success = save_week_history(week_num, week_data)
+        
+        if success:
+            return jsonify({'status': 'success', 'data': week_data, 'gamesCount': len(week_games)})
+        else:
+            return jsonify({'status': 'error', 'message': 'Failed to save week data'}), 500
+            
+    except Exception as e:
+        logger.error(f"Error backfilling week {week_num}: {e}")
+        logger.error(f"Full traceback: {traceback.format_exc()}")
+        return jsonify({'status': 'error', 'message': str(e)}), 500
 
+@app.route('/api/save-week-picks/<int:week_num>', methods=['POST'])
+def save_week_picks(week_num):
+    """Save manually entered picks for a historical week."""
+    try:
+        data = request.json
+        week_data = data.get('weekData')
+        
+        if not week_data:
+            return jsonify({'status': 'error', 'message': 'No week data provided'}), 400
+        
+        # Recalculate team picks based on individual picks
+        if week_data.get('games') and week_data.get('picks'):
+            week_data['teamPicks'] = calculate_team_picks(week_data['games'], week_data['picks'])
+            week_data['scores'] = calculate_week_scores(
+                week_data['games'], 
+                week_data['picks'], 
+                week_data['results'], 
+                week_data['teamPicks']
+            )
+        
+        # Add save timestamp
+        week_data['savedAt'] = datetime.now().isoformat()
+        
+        success = save_week_history(week_num, week_data)
+        
+        if success:
+            logger.info(f"Successfully saved picks for week {week_num}")
+            return jsonify({'status': 'success', 'data': week_data})
+        else:
+            return jsonify({'status': 'error', 'message': 'Failed to save week picks'}), 500
+            
+    except Exception as e:
+        logger.error(f"Error saving week {week_num} picks: {e}")
+        return jsonify({'status': 'error', 'message': str(e)}), 500
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     logger.info(f"Starting Flask app on port {port}")
