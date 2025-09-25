@@ -945,6 +945,7 @@
                 }
                 
                 games = data;
+                cleanupOldPicks(); // Add this line
                 showNotification('Games loaded successfully');
                 
             } catch (error) {
@@ -989,6 +990,7 @@
             });
         }
 
+        // Replace the selectTeam function with this corrected version
         function selectTeam(gameId, team) {
             const game = games.find(g => g.id === gameId);
             const gameTime = new Date(game['Commence Time']);
@@ -996,6 +998,8 @@
                 showNotification('This game has already started and is locked.', 'error');
                 return;
             }
+
+            console.log(`DEBUG selectTeam: Game ${gameId}, team ${team}, player ${currentPlayer}`);
 
             document.getElementById(`team-${gameId}-away`).classList.remove('selected');
             document.getElementById(`team-${gameId}-home`).classList.remove('selected');
@@ -1013,12 +1017,39 @@
                 team: team, 
                 confidence: currentConfidence
             };
+            
+            console.log(`DEBUG selectTeam: Updated picks for ${currentPlayer}:`, picks[currentPlayer]);
 
             updateStats();
             updateSharedViews();
             autoSyncToServer();
         }
-
+        function createConfidenceDropdown(gameId, currentValue = '') {
+            const select = document.createElement('select');
+            select.className = 'confidence-input';
+            select.id = `confidence-${gameId}`;
+            
+            // Add placeholder option
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = '?';
+            placeholder.disabled = true;
+            if (!currentValue) placeholder.selected = true;
+            select.appendChild(placeholder);
+            
+            // Add options 1 to total games
+            for (let i = 1; i <= games.length; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i;
+                if (currentValue == i) option.selected = true;
+                select.appendChild(option);
+            }
+            
+            select.onchange = () => updateConfidence(gameId);
+            
+            return select;
+        }
         async function refreshGamesOnly() {
             const currentPicks = JSON.parse(JSON.stringify(picks));
             const currentResults = JSON.parse(JSON.stringify(results));
@@ -1090,11 +1121,24 @@
                 </div>
                 <div class="prob-away">${game['Win Prob Away']}</div>
                 <div class="prob-home">${game['Win Prob Home']}</div>
-                <input type="number" class="confidence-input ${isCompleted ? 'completed' : ''}" id="confidence-${game.id}" min="1" max="${games.length}" placeholder="?" onchange="updateConfidence('${game.id}')" ${isCompleted ? 'disabled' : ''}>
+                <div id="confidence-container-${game.id}"></div>
             `;
+            
+            // Add confidence dropdown after creating the row
+            setTimeout(() => {
+                const container = document.getElementById(`confidence-container-${game.id}`);
+                if (container) {
+                    const currentPick = picks[currentPlayer]?.[game.id];
+                    const dropdown = createConfidenceDropdown(game.id, currentPick?.confidence || '');
+                    if (isCompleted) dropdown.disabled = true;
+                    container.appendChild(dropdown);
+                }
+            }, 0);
+            
             return row;
         }
         
+        // Replace the updateConfidence function with this corrected version
         function updateConfidence(gameId) {
             const game = games.find(g => g.id === gameId);
             const gameTime = new Date(game['Commence Time']);
@@ -1107,12 +1151,22 @@
             const input = document.getElementById(`confidence-${gameId}`);
             const value = parseInt(input.value);
             
+            console.log(`DEBUG: Updating confidence for game ${gameId}, player ${currentPlayer}, value ${value}`);
+            
             if (value >= 1 && value <= games.length) {
-                // Only check current player's actual picks for this week
+                // Only check current player's picks for current games (not old data)
                 const currentPlayerPicks = picks[currentPlayer] || {};
-                const usedValues = Object.entries(currentPlayerPicks)
-                    .filter(([id, pick]) => id !== gameId && pick && pick.confidence && pick.team)
-                    .map(([id, pick]) => parseInt(pick.confidence));
+                
+                // Filter to only include picks for games that exist in current games list
+                const currentGameIds = new Set(games.map(g => g.id));
+                const validCurrentPicks = Object.entries(currentPlayerPicks)
+                    .filter(([id, pick]) => currentGameIds.has(id) && id !== gameId && pick && pick.confidence && pick.team);
+                
+                const usedValues = validCurrentPicks.map(([id, pick]) => parseInt(pick.confidence));
+                
+                console.log(`DEBUG: Current player picks:`, currentPlayerPicks);
+                console.log(`DEBUG: Valid current picks:`, validCurrentPicks);
+                console.log(`DEBUG: Used confidence values:`, usedValues);
                 
                 if (usedValues.includes(value)) {
                     showNotification(`Confidence point ${value} already used!`, 'error');
@@ -1120,8 +1174,12 @@
                     return;
                 }
                 
+                // Initialize picks structure if needed
+                if (!picks[currentPlayer]) picks[currentPlayer] = {};
                 if (!picks[currentPlayer][gameId]) picks[currentPlayer][gameId] = {};
+                
                 picks[currentPlayer][gameId].confidence = value;
+                console.log(`DEBUG: Set confidence ${value} for game ${gameId}`);
             }
             
             updateStats();
@@ -1459,9 +1517,9 @@
 
         function loadPlayerPicks() {
             document.querySelectorAll('.team-option').forEach(team => team.classList.remove('selected'));
-            document.querySelectorAll('.confidence-input').forEach(input => input.value = '');
             
             const playerPicks = picks[currentPlayer] || {};
+            console.log(`DEBUG loadPlayerPicks: Loading picks for ${currentPlayer}:`, playerPicks);
             
             Object.entries(playerPicks).forEach(([gameId, pick]) => {
                 if (pick.team) {
@@ -1476,8 +1534,10 @@
                 }
                 
                 if (pick.confidence) {
-                    const input = document.getElementById(`confidence-${gameId}`);
-                    if (input) input.value = pick.confidence;
+                    const dropdown = document.getElementById(`confidence-${gameId}`);
+                    if (dropdown) {
+                        dropdown.value = pick.confidence;
+                    }
                 }
             });
         }
@@ -1501,23 +1561,36 @@
                 return;
             }
             
+            // Only use current player's picks that match current games
             const playerPicks = picks[currentPlayer] || {};
+            const currentGameIds = new Set(games.map(g => g.id));
             
-            // Count only valid picks with both team and confidence
-            const validPicks = Object.values(playerPicks).filter(pick => 
-                pick && 
-                pick.team && 
-                pick.confidence && 
-                typeof pick.team === 'string' && 
-                pick.team.trim() !== '' && 
-                !isNaN(parseInt(pick.confidence)) &&
-                parseInt(pick.confidence) > 0
-            );
+            console.log(`DEBUG updateStats: Player ${currentPlayer}, total games ${games.length}`);
+            console.log(`DEBUG updateStats: All player picks:`, playerPicks);
+            console.log(`DEBUG updateStats: Current game IDs:`, Array.from(currentGameIds));
+            
+            // Count only valid picks with both team and confidence that match current games
+            const validPicks = Object.entries(playerPicks).filter(([gameId, pick]) => {
+                const gameExists = currentGameIds.has(gameId);
+                const hasValidPick = pick && 
+                    pick.team && 
+                    pick.confidence && 
+                    typeof pick.team === 'string' && 
+                    pick.team.trim() !== '' && 
+                    !isNaN(parseInt(pick.confidence)) &&
+                    parseInt(pick.confidence) > 0;
+                
+                console.log(`DEBUG updateStats: Game ${gameId} - exists: ${gameExists}, valid: ${hasValidPick}, pick:`, pick);
+                
+                return gameExists && hasValidPick;
+            });
             
             const picksMade = validPicks.length;
             const confidenceUsed = validPicks
-                .map(pick => parseInt(pick.confidence) || 0)
+                .map(([gameId, pick]) => parseInt(pick.confidence) || 0)
                 .reduce((sum, conf) => sum + conf, 0);
+            
+            console.log(`DEBUG updateStats: Valid picks: ${picksMade}, confidence used: ${confidenceUsed}`);
             
             document.getElementById('picks-made').textContent = picksMade;
             document.getElementById('total-games').textContent = games.length;
@@ -1545,7 +1618,31 @@
                 }
             });
         }
-
+        function cleanupOldPicks() {
+            // Remove picks that don't correspond to current games
+            const currentGameIds = new Set(games.map(game => game.id));
+            
+            console.log(`DEBUG cleanupOldPicks: Current game IDs:`, Array.from(currentGameIds));
+            console.log(`DEBUG cleanupOldPicks: Before cleanup:`, picks);
+            
+            ['Jarrett', 'Connor', 'Dad'].forEach(player => {
+                if (picks[player]) {
+                    const oldPicksCount = Object.keys(picks[player]).length;
+                    const cleanedPicks = {};
+                    Object.entries(picks[player]).forEach(([gameId, pick]) => {
+                        if (currentGameIds.has(gameId)) {
+                            cleanedPicks[gameId] = pick;
+                        }
+                    });
+                    picks[player] = cleanedPicks;
+                    const newPicksCount = Object.keys(picks[player]).length;
+                    
+                    console.log(`DEBUG cleanupOldPicks: Player ${player} - removed ${oldPicksCount - newPicksCount} old picks`);
+                }
+            });
+            
+            console.log(`DEBUG cleanupOldPicks: After cleanup:`, picks);
+        }
         async function loadPicksFromServer() {
             try {
                 const response = await fetch('/api/picks');
