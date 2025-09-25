@@ -1108,8 +1108,10 @@
             const value = parseInt(input.value);
             
             if (value >= 1 && value <= games.length) {
-                const usedValues = Object.entries(picks[currentPlayer])
-                    .filter(([id, pick]) => id !== gameId && pick.confidence)
+                // Only check current player's actual picks for this week
+                const currentPlayerPicks = picks[currentPlayer] || {};
+                const usedValues = Object.entries(currentPlayerPicks)
+                    .filter(([id, pick]) => id !== gameId && pick && pick.confidence && pick.team)
                     .map(([id, pick]) => parseInt(pick.confidence));
                 
                 if (usedValues.includes(value)) {
@@ -1666,6 +1668,26 @@
         }
 
         async function loadSavedData() {
+            // First check if we should clear picks for new week
+            try {
+                const clearResponse = await fetch('/api/should-clear-picks');
+                if (clearResponse.ok) {
+                    const clearData = await clearResponse.json();
+                    if (clearData.should_clear) {
+                        console.log('New week detected - starting with fresh picks');
+                        picks = { Jarrett: {}, Connor: {}, Dad: {} };
+                        results = {};
+                        loadPlayerPicks();
+                        updateStats();
+                        updateSharedViews();
+                        return; // Don't load old data
+                    }
+                }
+            } catch (error) {
+                console.log('Could not check week status, loading saved data');
+            }
+            
+            // Load existing data if not a new week
             await loadPicksFromServer();
             await loadResultsFromServer();
             

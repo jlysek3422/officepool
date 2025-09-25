@@ -84,52 +84,58 @@ def auto_save_completed_week():
             
             logger.info(f"Current data - Games: {len(games)}, Picks keys: {list(picks.keys())}, Results: {len(results)}")
             
-            if games and any(picks.values()) and results:  # Only archive if there's complete data
-                logger.info("Complete data exists, proceeding with auto-archive")
+            # Always clear picks on Tuesday or later for new week, regardless of completion
+            if week_info['is_tuesday_or_later']:
+                logger.info("Tuesday or later - clearing picks for new week")
                 
-                # Archive to season data
-                season_data = load_season_data()
-                
-                # Convert current data to season format
-                archived_games = []
-                for game in games:
-                    game_entry = {
-                        'id': game['id'],
-                        'matchup': f"{game['Away Team']} @ {game['Home Team']}",
-                        'date': game.get('Date', ''),
-                        'winner': results.get(game['id'], '')
+                # Only archive if there was meaningful data
+                if games and any(any(player_picks.values()) for player_picks in picks.values()):
+                    logger.info("Archiving previous week data")
+                    
+                    # Archive to season data
+                    season_data = load_season_data()
+                    
+                    # Convert current data to season format
+                    archived_games = []
+                    for game in games:
+                        game_entry = {
+                            'id': game['id'],
+                            'matchup': f"{game['Away Team']} @ {game['Home Team']}",
+                            'date': game.get('Date', ''),
+                            'winner': results.get(game['id'], '')
+                        }
+                        
+                        # Add each participant's pick
+                        for participant in PARTICIPANTS:
+                            pick = picks.get(participant, {}).get(game['id'], {})
+                            game_entry[participant] = {
+                                'team': pick.get('team', ''),
+                                'confidence': pick.get('confidence', '')
+                            }
+                        
+                        archived_games.append(game_entry)
+                    
+                    # Save to season data
+                    season_data['weeks'][str(previous_week)] = {
+                        'week': previous_week,
+                        'games': archived_games,
+                        'completed': True,
+                        'archivedAt': datetime.now().isoformat()
                     }
                     
-                    # Add each participant's pick
-                    for participant in PARTICIPANTS:
-                        pick = picks.get(participant, {}).get(game['id'], {})
-                        game_entry[participant] = {
-                            'team': pick.get('team', ''),
-                            'confidence': pick.get('confidence', '')
-                        }
+                    # Update cumulative totals
+                    season_data['cumulativeTotals'] = calculate_cumulative_totals(season_data['weeks'])
+                    save_season_data(season_data)
                     
-                    archived_games.append(game_entry)
+                    logger.info(f"Auto-archived week {previous_week}")
                 
-                # Save to season data
-                season_data['weeks'][str(previous_week)] = {
-                    'week': previous_week,
-                    'games': archived_games,
-                    'completed': True,
-                    'archivedAt': datetime.now().isoformat()
-                }
-                
-                # Update cumulative totals
-                season_data['cumulativeTotals'] = calculate_cumulative_totals(season_data['weeks'])
-                save_season_data(season_data)
-                
-                # Clear current week data for new week
+                # Clear current week data for new week regardless
                 clear_current_week_data()
-                
-                logger.info(f"Auto-archived week {previous_week} and cleared for new week")
+                logger.info("Cleared current week data for new week")
             else:
-                logger.info("Incomplete data, not auto-archiving")
+                logger.info("Not Tuesday yet, keeping current data")
         else:
-            logger.info("Not Tuesday or later, or week <= 1")
+            logger.info("Week <= 1 or not Tuesday yet")
         
         logger.info("=== AUTO-SAVE DEBUG END ===")
                 
@@ -342,7 +348,21 @@ else:
 @app.route('/')
 def index():
     return render_template('interface.html', participants=PARTICIPANTS)
-
+@app.route('/api/should-clear-picks')
+def should_clear_picks():
+    """Check if picks should be cleared for new week."""
+    try:
+        week_info = get_current_nfl_week()
+        should_clear = week_info['is_tuesday_or_later'] and week_info['current_week'] > 1
+        
+        return jsonify({
+            'should_clear': should_clear,
+            'current_week': week_info['current_week'],
+            'is_tuesday_or_later': week_info['is_tuesday_or_later']
+        })
+    except Exception as e:
+        logger.error(f"Error checking if should clear picks: {e}")
+        return jsonify({'should_clear': False}), 500
 @app.route('/api/games')
 def get_games():
     """API endpoint to get current week's games."""

@@ -1,0 +1,32 @@
+2025-09-25T00:33:34.444648559Z [inf]  
+2025-09-25T00:33:35.547023757Z [inf]  [35m[Region: us-east4][0m
+2025-09-25T00:33:35.550216948Z [inf]  [35m=========================
+2025-09-25T00:33:35.550239802Z [inf]  Using Detected Dockerfile
+2025-09-25T00:33:35.550245358Z [inf]  =========================
+2025-09-25T00:33:35.550250053Z [inf]  [0m
+2025-09-25T00:33:35.550265382Z [inf]  context: vj2n-4cCx
+2025-09-25T00:33:35.687861493Z [inf]  [internal] load build definition from Dockerfile
+2025-09-25T00:33:35.687895150Z [inf]  [internal] load build definition from Dockerfile
+2025-09-25T00:33:35.687911251Z [inf]  [internal] load build definition from Dockerfile
+2025-09-25T00:33:35.687921420Z [inf]  [internal] load build definition from Dockerfile
+2025-09-25T00:33:35.696907234Z [inf]  [internal] load build definition from Dockerfile
+2025-09-25T00:33:35.698404384Z [inf]  [internal] load metadata for docker.io/library/python:3.11-slim
+2025-09-25T00:33:35.701433117Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.701464081Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.756344148Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.756385840Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.778362439Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.778403286Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.798405472Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.798432342Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.823314691Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.823347836Z [inf]  [auth] library/python:pull token for registry-1.docker.io
+2025-09-25T00:33:35.846981598Z [err]  [internal] load metadata for docker.io/library/python:3.11-slim
+2025-09-25T00:33:35.863865915Z [err]  Dockerfile:2
+2025-09-25T00:33:35.863885123Z [err]  -------------------
+2025-09-25T00:33:35.863890194Z [err]  1 |     # Dockerfile optimized for Railway deployment
+2025-09-25T00:33:35.863893874Z [err]  2 | >>> FROM python:3.11-slim
+2025-09-25T00:33:35.863898229Z [err]  3 |
+2025-09-25T00:33:35.863902871Z [err]  4 |     # Set working directory
+2025-09-25T00:33:35.863905977Z [err]  -------------------
+2025-09-25T00:33:35.863911586Z [err]  ERROR: failed to build: failed to solve: python:3.11-slim: failed to resolve source metadata for docker.io/library/python:3.11-slim: unexpected status from HEAD request to https://registry-1.docker.io/v2/library/python/manifests/3.11-slim: 401 Unauthorized
