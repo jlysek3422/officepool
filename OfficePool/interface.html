@@ -1024,32 +1024,7 @@
             updateSharedViews();
             autoSyncToServer();
         }
-        function createConfidenceDropdown(gameId, currentValue = '') {
-            const select = document.createElement('select');
-            select.className = 'confidence-input';
-            select.id = `confidence-${gameId}`;
-            
-            // Add placeholder option
-            const placeholder = document.createElement('option');
-            placeholder.value = '';
-            placeholder.textContent = '?';
-            placeholder.disabled = true;
-            if (!currentValue) placeholder.selected = true;
-            select.appendChild(placeholder);
-            
-            // Add options 1 to total games
-            for (let i = 1; i <= games.length; i++) {
-                const option = document.createElement('option');
-                option.value = i;
-                option.textContent = i;
-                if (currentValue == i) option.selected = true;
-                select.appendChild(option);
-            }
-            
-            select.onchange = () => updateConfidence(gameId);
-            
-            return select;
-        }
+
         async function refreshGamesOnly() {
             const currentPicks = JSON.parse(JSON.stringify(picks));
             const currentResults = JSON.parse(JSON.stringify(results));
@@ -1148,12 +1123,29 @@
                 return;
             }
 
-            const input = document.getElementById(`confidence-${gameId}`);
-            const value = parseInt(input.value);
+            const select = document.getElementById(`confidence-${gameId}`);
+            const value = select.value;
             
             console.log(`DEBUG: Updating confidence for game ${gameId}, player ${currentPlayer}, value ${value}`);
             
-            if (value >= 1 && value <= games.length) {
+            // Handle clearing the confidence value
+            if (value === '' || value === null) {
+                if (picks[currentPlayer] && picks[currentPlayer][gameId]) {
+                    delete picks[currentPlayer][gameId].confidence;
+                    // If no team is selected either, remove the entire pick
+                    if (!picks[currentPlayer][gameId].team) {
+                        delete picks[currentPlayer][gameId];
+                    }
+                }
+                console.log(`DEBUG: Cleared confidence for game ${gameId}`);
+                updateStats();
+                updateSharedViews();
+                autoSyncToServer();
+                return;
+            }
+            
+            const intValue = parseInt(value);
+            if (intValue >= 1 && intValue <= games.length) {
                 // Only check current player's picks for current games (not old data)
                 const currentPlayerPicks = picks[currentPlayer] || {};
                 
@@ -1168,9 +1160,9 @@
                 console.log(`DEBUG: Valid current picks:`, validCurrentPicks);
                 console.log(`DEBUG: Used confidence values:`, usedValues);
                 
-                if (usedValues.includes(value)) {
-                    showNotification(`Confidence point ${value} already used!`, 'error');
-                    input.value = '';
+                if (usedValues.includes(intValue)) {
+                    showNotification(`Confidence point ${intValue} already used!`, 'error');
+                    select.value = '';
                     return;
                 }
                 
@@ -1178,8 +1170,8 @@
                 if (!picks[currentPlayer]) picks[currentPlayer] = {};
                 if (!picks[currentPlayer][gameId]) picks[currentPlayer][gameId] = {};
                 
-                picks[currentPlayer][gameId].confidence = value;
-                console.log(`DEBUG: Set confidence ${value} for game ${gameId}`);
+                picks[currentPlayer][gameId].confidence = intValue;
+                console.log(`DEBUG: Set confidence ${intValue} for game ${gameId}`);
             }
             
             updateStats();
@@ -1514,7 +1506,38 @@
                 submitPicksToServer();
             }, 1000);
         }
-
+        function createConfidenceDropdown(gameId, currentValue = '') {
+            const select = document.createElement('select');
+            select.className = 'confidence-input';
+            select.id = `confidence-${gameId}`;
+            
+            // Add placeholder option
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = '?';
+            placeholder.disabled = true;
+            if (!currentValue) placeholder.selected = true;
+            select.appendChild(placeholder);
+            
+            // Add blank option for clearing values
+            const blankOption = document.createElement('option');
+            blankOption.value = '';
+            blankOption.textContent = '-- Clear --';
+            select.appendChild(blankOption);
+            
+            // Add options 1 to total games
+            for (let i = 1; i <= games.length; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i;
+                if (currentValue == i) option.selected = true;
+                select.appendChild(option);
+            }
+            
+            select.onchange = () => updateConfidence(gameId);
+            
+            return select;
+        }
         function loadPlayerPicks() {
             document.querySelectorAll('.team-option').forEach(team => team.classList.remove('selected'));
             
