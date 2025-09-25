@@ -2,199 +2,262 @@
     "Jarrett": {
         "aca5234c57e31b1931e51d2d0d6046f5": {
             "team": "Miami Dolphins",
-            "confidence": 12
+            "confidence": 12,
+            "timestamp": "2025-09-24T19:13:18.107365"
         },
         "5737e4dbf6879c5061bb23033a4d8a55": {
             "team": "Carolina Panthers",
-            "confidence": 11
+            "confidence": 11,
+            "timestamp": "2025-09-24T19:13:18.102778"
         },
         "581955d1b79fe87a3a61a4885cd7ea67": {
             "team": "Cleveland Browns",
-            "confidence": 9
+            "confidence": 9,
+            "timestamp": "2025-09-24T19:13:18.103731"
         },
         "eefb7f130c8fc2c129e296fe5c6ba3e3": {
             "team": "Cincinnati Bengals",
-            "confidence": 10
+            "confidence": 10,
+            "timestamp": "2025-09-24T19:13:18.111851"
         },
         "03a5eed2c8ef5d1c8a48866ea4b0d63a": {
             "team": "Washington Commanders",
-            "confidence": 7
+            "confidence": 7,
+            "timestamp": "2025-09-24T19:13:18.093336"
         },
         "97de7672b61dbddbce982711c121e76d": {
             "team": "Houston Texans",
-            "confidence": 8
+            "confidence": 8,
+            "timestamp": "2025-09-24T19:13:18.106179"
         },
         "02522f48a7b7e7524881c1b1638cd94d": {
             "team": "Tampa Bay Buccaneers",
-            "confidence": 5
+            "confidence": 5,
+            "timestamp": "2025-09-24T19:13:18.089279"
         },
         "c4c42918a645b1a4773f47d7eaa5cfcf": {
             "team": "Pittsburgh Steelers",
-            "confidence": 6
+            "confidence": 6,
+            "timestamp": "2025-09-24T19:13:18.109678"
         },
         "bb506016737825f4d0b1f9862f95c246": {
             "team": "Indianapolis Colts",
-            "confidence": 4
+            "confidence": 4,
+            "timestamp": "2025-09-24T19:13:18.108348"
         },
         "4c4ae4a2d54fc3f71c450187e9391ddc": {
             "team": "Philadelphia Eagles",
-            "confidence": 13
+            "confidence": 13,
+            "timestamp": "2025-09-24T19:13:18.101434"
         },
         "0ee3f5a0078c21cfdffd1b97002e7da5": {
             "team": "Denver Broncos",
-            "confidence": 14
+            "confidence": 14,
+            "timestamp": "2025-09-24T19:13:18.095014"
         },
         "186868cc79ce1f5d22075b67ebbc7b64": {
             "team": "Dallas Cowboys",
-            "confidence": 3
+            "confidence": 3,
+            "timestamp": "2025-09-24T19:13:18.096696"
         },
         "311c411c2d53e36a902763dc7a2ef678": {
             "team": "Seattle Seahawks",
-            "confidence": 15
+            "confidence": 15,
+            "timestamp": "2025-09-24T19:13:18.099917"
         },
         "20b50dac292089c063b21e1410f172ef": {
             "team": "San Francisco 49ers",
-            "confidence": 1
+            "confidence": 1,
+            "timestamp": "2025-09-24T19:13:18.098635"
         },
         "ee840f13db8bd150fcdd8f6670fa7041": {
             "team": "Kansas City Chiefs",
-            "confidence": 2
+            "confidence": 2,
+            "timestamp": "2025-09-24T19:13:18.110903"
         },
         "6e67ddae4bb01d1c2d3f461ee62d2666": {
             "team": "Baltimore Ravens",
-            "confidence": 16
+            "confidence": 16,
+            "timestamp": "2025-09-24T19:13:18.104913"
+        },
+        "4a08b89f07a4a395620f6df5c1d239f4": {
+            "team": "Seattle Seahawks",
+            "confidence": 16,
+            "timestamp": "2025-09-24T19:32:53.785784"
         }
     },
     "Connor": {
         "aca5234c57e31b1931e51d2d0d6046f5": {
             "team": "Buffalo Bills",
-            "confidence": 16
+            "confidence": 16,
+            "timestamp": "2025-09-24T19:13:18.123283"
         },
         "eefb7f130c8fc2c129e296fe5c6ba3e3": {
             "team": "Minnesota Vikings",
-            "confidence": 14
+            "confidence": 14,
+            "timestamp": "2025-09-24T19:13:18.127095"
         },
         "5737e4dbf6879c5061bb23033a4d8a55": {
             "team": "Carolina Panthers",
-            "confidence": 15
+            "confidence": 15,
+            "timestamp": "2025-09-24T19:13:18.119860"
         },
         "581955d1b79fe87a3a61a4885cd7ea67": {
             "team": "Cleveland Browns",
-            "confidence": 13
+            "confidence": 13,
+            "timestamp": "2025-09-24T19:13:18.120575"
         },
         "97de7672b61dbddbce982711c121e76d": {
             "team": "Jacksonville Jaguars",
-            "confidence": 12
+            "confidence": 12,
+            "timestamp": "2025-09-24T19:13:18.122351"
         },
         "03a5eed2c8ef5d1c8a48866ea4b0d63a": {
             "team": "Washington Commanders",
-            "confidence": 11
+            "confidence": 11,
+            "timestamp": "2025-09-24T19:13:18.113928"
         },
         "c4c42918a645b1a4773f47d7eaa5cfcf": {
             "team": "New England Patriots",
-            "confidence": 10
+            "confidence": 10,
+            "timestamp": "2025-09-24T19:13:18.125165"
         },
         "4c4ae4a2d54fc3f71c450187e9391ddc": {
             "team": "Philadelphia Eagles",
-            "confidence": 7
+            "confidence": 7,
+            "timestamp": "2025-09-24T19:13:18.119019"
         },
         "0ee3f5a0078c21cfdffd1b97002e7da5": {
             "team": "Los Angeles Chargers",
-            "confidence": 6
+            "confidence": 6,
+            "timestamp": "2025-09-24T19:13:18.115011"
         },
         "02522f48a7b7e7524881c1b1638cd94d": {
             "team": "Tampa Bay Buccaneers",
-            "confidence": 9
+            "confidence": 9,
+            "timestamp": "2025-09-24T19:13:18.112980"
         },
         "bb506016737825f4d0b1f9862f95c246": {
             "team": "Tennessee Titans",
-            "confidence": 8
+            "confidence": 8,
+            "timestamp": "2025-09-24T19:13:18.124339"
         },
         "311c411c2d53e36a902763dc7a2ef678": {
             "team": "Seattle Seahawks",
-            "confidence": 5
+            "confidence": 5,
+            "timestamp": "2025-09-24T19:13:18.118050"
         },
         "186868cc79ce1f5d22075b67ebbc7b64": {
             "team": "Chicago Bears",
-            "confidence": 4
+            "confidence": 4,
+            "timestamp": "2025-09-24T19:13:18.115844"
         },
         "20b50dac292089c063b21e1410f172ef": {
             "team": "San Francisco 49ers",
-            "confidence": 3
+            "confidence": 3,
+            "timestamp": "2025-09-24T19:13:18.117040"
         },
         "ee840f13db8bd150fcdd8f6670fa7041": {
             "team": "New York Giants",
-            "confidence": 2
+            "confidence": 2,
+            "timestamp": "2025-09-24T19:13:18.125903"
         },
         "6e67ddae4bb01d1c2d3f461ee62d2666": {
             "team": "Baltimore Ravens",
-            "confidence": 1
+            "confidence": 1,
+            "timestamp": "2025-09-24T19:13:18.121264"
         }
     },
     "Dad": {
         "ee840f13db8bd150fcdd8f6670fa7041": {
             "team": "New York Giants",
-            "confidence": 2
+            "confidence": 2,
+            "timestamp": "2025-09-24T19:13:18.160844"
         },
         "aca5234c57e31b1931e51d2d0d6046f5": {
             "team": "Miami Dolphins",
-            "confidence": 1
+            "confidence": 1,
+            "timestamp": "2025-09-24T19:13:18.158858"
         },
         "5737e4dbf6879c5061bb23033a4d8a55": {
             "team": "Carolina Panthers",
-            "confidence": 15
+            "confidence": 15,
+            "timestamp": "2025-09-24T19:13:18.155411"
         },
         "eefb7f130c8fc2c129e296fe5c6ba3e3": {
             "team": "Minnesota Vikings",
-            "confidence": 14
+            "confidence": 14,
+            "timestamp": "2025-09-24T19:13:18.161485"
         },
         "581955d1b79fe87a3a61a4885cd7ea67": {
             "team": "Cleveland Browns",
-            "confidence": 13
+            "confidence": 13,
+            "timestamp": "2025-09-24T19:13:18.156224"
         },
         "97de7672b61dbddbce982711c121e76d": {
             "team": "Jacksonville Jaguars",
-            "confidence": 12
+            "confidence": 12,
+            "timestamp": "2025-09-24T19:13:18.158078"
         },
         "03a5eed2c8ef5d1c8a48866ea4b0d63a": {
             "team": "Washington Commanders",
-            "confidence": 11
+            "confidence": 11,
+            "timestamp": "2025-09-24T19:13:18.140118"
         },
         "c4c42918a645b1a4773f47d7eaa5cfcf": {
             "team": "New England Patriots",
-            "confidence": 10
+            "confidence": 10,
+            "timestamp": "2025-09-24T19:13:18.160185"
         },
         "02522f48a7b7e7524881c1b1638cd94d": {
             "team": "Tampa Bay Buccaneers",
-            "confidence": 9
+            "confidence": 9,
+            "timestamp": "2025-09-24T19:13:18.127987"
         },
         "bb506016737825f4d0b1f9862f95c246": {
             "team": "Tennessee Titans",
-            "confidence": 8
+            "confidence": 8,
+            "timestamp": "2025-09-24T19:13:18.159542"
         },
         "4c4ae4a2d54fc3f71c450187e9391ddc": {
             "team": "Philadelphia Eagles",
-            "confidence": 7
+            "confidence": 7,
+            "timestamp": "2025-09-24T19:13:18.153767"
         },
         "0ee3f5a0078c21cfdffd1b97002e7da5": {
             "team": "Los Angeles Chargers",
-            "confidence": 6
+            "confidence": 6,
+            "timestamp": "2025-09-24T19:13:18.143477"
         },
         "311c411c2d53e36a902763dc7a2ef678": {
             "team": "Seattle Seahawks",
-            "confidence": 5
+            "confidence": 5,
+            "timestamp": "2025-09-24T19:13:18.146025"
         },
         "186868cc79ce1f5d22075b67ebbc7b64": {
             "team": "Chicago Bears",
-            "confidence": 4
+            "confidence": 4,
+            "timestamp": "2025-09-24T19:13:18.144223"
         },
         "20b50dac292089c063b21e1410f172ef": {
             "team": "San Francisco 49ers",
-            "confidence": 3
+            "confidence": 3,
+            "timestamp": "2025-09-24T19:13:18.144992"
         },
         "6e67ddae4bb01d1c2d3f461ee62d2666": {
             "team": "Baltimore Ravens",
-            "confidence": 16
+            "confidence": 16,
+            "timestamp": "2025-09-24T19:13:18.156912"
+        },
+        "4a08b89f07a4a395620f6df5c1d239f4": {
+            "team": "Seattle Seahawks",
+            "confidence": 16,
+            "timestamp": "2025-09-24T19:13:18.146760"
+        },
+        "4dd631102a977fd398f7ea594ed208f2": {
+            "team": "Pittsburgh Steelers",
+            "confidence": 15,
+            "timestamp": "2025-09-24T19:13:18.154594"
         }
     }
 }

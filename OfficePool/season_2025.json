@@ -1,0 +1,305 @@
+{
+    "year": 2025,
+    "weeks": {
+        "1": {
+            "week": 1,
+            "games": [
+                {
+                    "Connor": {
+                        "confidence": "15",
+                        "team": "Eagles"
+                    },
+                    "Dad": {
+                        "confidence": "14",
+                        "team": "Eagles"
+                    },
+                    "Jarrett": {
+                        "confidence": "16",
+                        "team": "Eagles"
+                    },
+                    "date": "",
+                    "id": "manual_game_1",
+                    "matchup": "Eagles @ Cowboys",
+                    "winner": "Eagles"
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_2",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_3",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_4",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_5",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_6",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_7",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_8",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_9",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_10",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_11",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_12",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_13",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_14",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_15",
+                    "matchup": "",
+                    "winner": ""
+                },
+                {
+                    "Connor": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Dad": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "Jarrett": {
+                        "confidence": "",
+                        "team": ""
+                    },
+                    "date": "",
+                    "id": "manual_game_16",
+                    "matchup": "",
+                    "winner": ""
+                }
+            ],
+            "completed": true,
+            "savedAt": "2025-09-24T19:15:19.971770"
+        }
+    },
+    "cumulativeTotals": {
+        "Jarrett": 16,
+        "Connor": 15,
+        "Dad": 14
+    }
+}
