@@ -73,69 +73,73 @@ def auto_save_completed_week():
         week_info = get_current_nfl_week()
         logger.info(f"Week info: {week_info}")
         
+        # Only archive if Tuesday or later and we have meaningful data
         if week_info['is_tuesday_or_later'] and week_info['current_week'] > 1:
             previous_week = week_info['current_week'] - 1
             logger.info(f"Checking if should auto-save week {previous_week}")
             
-            # Check if previous week data exists and should be archived
+            # Load current week data that needs archiving
             games = load_games()
             picks = load_picks()
             results = load_results()
             
-            logger.info(f"Current data - Games: {len(games)}, Picks keys: {list(picks.keys())}, Results: {len(results)}")
+            logger.info(f"Current data - Games: {len(games)}, Picks: {sum(len(p) for p in picks.values())}")
             
-            # Always clear picks on Tuesday or later for new week, regardless of completion
-            if week_info['is_tuesday_or_later']:
-                logger.info("Tuesday or later - clearing picks for new week")
+            # Check if this week was already archived
+            season_data = load_season_data()
+            week_key = str(previous_week)
+            
+            if week_key in season_data.get('weeks', {}) and season_data['weeks'][week_key].get('completed'):
+                logger.info(f"Week {previous_week} already archived, clearing for new week")
+                clear_current_week_data()
+                return
+            
+            # Archive if there's meaningful data
+            if games and any(any(player_picks.values()) for player_picks in picks.values()):
+                logger.info(f"Archiving week {previous_week} data")
                 
-                # Only archive if there was meaningful data
-                if games and any(any(player_picks.values()) for player_picks in picks.values()):
-                    logger.info("Archiving previous week data")
-                    
-                    # Archive to season data
-                    season_data = load_season_data()
-                    
-                    # Convert current data to season format
-                    archived_games = []
-                    for game in games:
-                        game_entry = {
-                            'id': game['id'],
-                            'matchup': f"{game['Away Team']} @ {game['Home Team']}",
-                            'date': game.get('Date', ''),
-                            'winner': results.get(game['id'], '')
-                        }
-                        
-                        # Add each participant's pick
-                        for participant in PARTICIPANTS:
-                            pick = picks.get(participant, {}).get(game['id'], {})
-                            game_entry[participant] = {
-                                'team': pick.get('team', ''),
-                                'confidence': pick.get('confidence', '')
-                            }
-                        
-                        archived_games.append(game_entry)
-                    
-                    # Save to season data
-                    season_data['weeks'][str(previous_week)] = {
-                        'week': previous_week,
-                        'games': archived_games,
-                        'completed': True,
-                        'archivedAt': datetime.now().isoformat()
+                # Convert current data to season format
+                archived_games = []
+                for game in games:
+                    game_entry = {
+                        'id': game['id'],
+                        'away_team': game.get('Away Team', ''),
+                        'home_team': game.get('Home Team', ''),
+                        'date': game.get('Commence Time', ''),
+                        'winner': results.get(game['id'], '')
                     }
                     
-                    # Update cumulative totals
-                    season_data['cumulativeTotals'] = calculate_cumulative_totals(season_data['weeks'])
-                    save_season_data(season_data)
+                    # Add each participant's pick
+                    for participant in PARTICIPANTS:
+                        pick = picks.get(participant, {}).get(game['id'], {})
+                        game_entry[participant] = {
+                            'team': pick.get('team', ''),
+                            'confidence': pick.get('confidence', '')
+                        }
                     
-                    logger.info(f"Auto-archived week {previous_week}")
+                    archived_games.append(game_entry)
                 
-                # Clear current week data for new week regardless
+                # Save to season data
+                season_data['weeks'][week_key] = {
+                    'week': previous_week,
+                    'games': archived_games,
+                    'completed': True,
+                    'archivedAt': datetime.now().isoformat()
+                }
+                
+                # Update cumulative totals
+                season_data['cumulativeTotals'] = calculate_cumulative_totals(season_data['weeks'])
+                save_season_data(season_data)
+                
+                logger.info(f"Successfully auto-archived week {previous_week} with {len(archived_games)} games")
+                
+                # Clear current week data for new week
                 clear_current_week_data()
                 logger.info("Cleared current week data for new week")
             else:
-                logger.info("Not Tuesday yet, keeping current data")
+                logger.info("No meaningful data to archive")
         else:
-            logger.info("Week <= 1 or not Tuesday yet")
+            logger.info(f"Not time to archive: week={week_info['current_week']}, tuesday={week_info['is_tuesday_or_later']}")
         
         logger.info("=== AUTO-SAVE DEBUG END ===")
                 

@@ -1506,6 +1506,25 @@
                 submitPicksToServer();
             }, 1000);
         }
+        // Auto-refresh picks from server every 5 seconds
+        setInterval(async function() {
+            if (!document.getElementById('results-content').classList.contains('active')) {
+                try {
+                    const response = await fetch('/api/picks');
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (data.picks) {
+                            picks = data.picks;
+                            loadPlayerPicks();
+                            updateStats();
+                            updateSharedViews();
+                        }
+                    }
+                } catch (error) {
+                    console.log('Auto-refresh failed:', error);
+                }
+            }
+        }, 5000);
         function createConfidenceDropdown(gameId, currentValue = '') {
             const select = document.createElement('select');
             select.className = 'confidence-input';
