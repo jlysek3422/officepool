@@ -78,21 +78,21 @@ def auto_save_completed_week():
             previous_week = week_info['current_week'] - 1
             logger.info(f"Checking if should auto-save week {previous_week}")
             
+            # Check if this week was already archived BEFORE loading current data
+            season_data = load_season_data()
+            week_key = str(previous_week)
+            
+            if week_key in season_data.get('weeks', {}) and season_data['weeks'][week_key].get('completed'):
+                logger.info(f"Week {previous_week} already archived, skipping")
+                # Don't clear data here - let user decide when to clear
+                return
+            
             # Load current week data that needs archiving
             games = load_games()
             picks = load_picks()
             results = load_results()
             
             logger.info(f"Current data - Games: {len(games)}, Picks: {sum(len(p) for p in picks.values())}")
-            
-            # Check if this week was already archived
-            season_data = load_season_data()
-            week_key = str(previous_week)
-            
-            if week_key in season_data.get('weeks', {}) and season_data['weeks'][week_key].get('completed'):
-                logger.info(f"Week {previous_week} already archived, clearing for new week")
-                clear_current_week_data()
-                return
             
             # Archive if there's meaningful data
             if games and any(any(player_picks.values()) for player_picks in picks.values()):
@@ -133,9 +133,8 @@ def auto_save_completed_week():
                 
                 logger.info(f"Successfully auto-archived week {previous_week} with {len(archived_games)} games")
                 
-                # Clear current week data for new week
-                clear_current_week_data()
-                logger.info("Cleared current week data for new week")
+                # DON'T automatically clear - let new games refresh handle that
+                logger.info("Week archived but not clearing data yet - waiting for new games")
             else:
                 logger.info("No meaningful data to archive")
         else:

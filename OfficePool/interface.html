@@ -1514,9 +1514,13 @@
                     if (response.ok) {
                         const data = await response.json();
                         if (data.picks) {
-                            picks = data.picks;
-                            loadPlayerPicks();
-                            updateStats();
+                            // MERGE server picks with local picks instead of replacing
+                            Object.keys(data.picks).forEach(player => {
+                                if (player !== currentPlayer) {
+                                    // Only update OTHER players' picks, not current player
+                                    picks[player] = data.picks[player];
+                                }
+                            });
                             updateSharedViews();
                         }
                     }
@@ -1661,6 +1665,11 @@
             });
         }
         function cleanupOldPicks() {
+            // Don't cleanup until we've loaded and archived old data
+            if (!dataLoaded) {
+                console.log('DEBUG cleanupOldPicks: Skipping cleanup until data is loaded');
+                return;
+            }
             // Remove picks that don't correspond to current games
             const currentGameIds = new Set(games.map(game => game.id));
             
