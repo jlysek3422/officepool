@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>{% block title %}NFL Pool{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css?v={{ build_id }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+
+{% if player %}
+<header class="top">
+  <div class="top__in">
+    <div class="top__who">{{ player.display_name }} <small>&middot; <a href="/who">switch</a></small></div>
+    <div class="top__week">Week {{ current_week }}</div>
+  </div>
+</header>
+{% endif %}
+
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+
+{% if player %}
+<nav class="nav">
+  <div class="nav__in">
+    <a href="/w/{{ current_week }}/picks" class="{% if active == 'picks' %}is-on{% endif %}">
+      <span class="nav__icon">&#9998;</span>My Picks</a>
+    <a href="/w/{{ current_week }}/board" class="{% if active == 'board' %}is-on{% endif %}">
+      <span class="nav__icon">&#9707;</span>The Board</a>
+    <a href="/standings" class="{% if active == 'standings' %}is-on{% endif %}">
+      <span class="nav__icon">&#9733;</span>Standings</a>
+  </div>
+</nav>
+{% endif %}
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

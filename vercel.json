@@ -1,0 +1,14 @@
+{
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "templates/**",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    { "source": "/((?!static/).*)", "destination": "/api/index" }
+  ],
+  "crons": [
+    { "path": "/api/cron/sync", "schedule": "0 13 * * *" }
+  ]
+}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+{% if configured %}
+<p class="sub">Add <code>?k=&lt;your admin key&gt;</code> to this URL to unlock.</p>
+{% else %}
+<div class="banner banner--bad">
+  <strong>ADMIN_KEY is not set.</strong> Set it in the environment to enable the
+  admin surface.
+</div>
+{% endif %}
+{% endblock %}

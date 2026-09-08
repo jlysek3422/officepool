@@ -1,0 +1,2222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NFL Office Pool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-bg: #1a1a1a;
+            --secondary-bg: #2a2a2a;
+            --card-bg: #333333;
+            --border-color: #404040;
+            --text-primary: #ffffff;
+            --text-secondary: #b3b3b3;
+            --accent-blue: #4a9eff;
+            --accent-green: #00d4aa;
+            --accent-red: #ff4757;
+            --hover-bg: #3a3a3a;
+            --accent-purple: #7c3aed;
+            --accent-yellow: #ffa726;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--primary-bg);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .player-selector {
+            display: flex;
+            background: var(--secondary-bg);
+            border-radius: 8px;
+            padding: 4px;
+        }
+
+        .player-tab {
+            padding: 8px 16px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .player-tab:hover {
+            background: var(--hover-bg);
+            color: var(--text-primary);
+        }
+
+        .player-tab.active {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .player-tab.team-picks {
+            background: var(--accent-purple);
+            color: white;
+        }
+
+        .player-tab.results {
+            background: var(--accent-yellow);
+            color: black;
+        }
+
+        .player-tab.team-picks:hover, .player-tab.results:hover {
+            opacity: 0.8;
+        }
+
+        .player-tab.team-picks.active {
+            background: var(--accent-purple);
+        }
+
+        .player-tab.results.active {
+            background: var(--accent-yellow);
+        }
+
+        .refresh-btn, .share-btn {
+            padding: 8px 16px;
+            background: var(--secondary-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+
+        .share-btn {
+            background: var(--accent-green);
+            border-color: var(--accent-green);
+            color: white;
+        }
+
+        .refresh-btn:hover, .share-btn:hover {
+            background: var(--hover-bg);
+        }
+
+        .share-btn:hover {
+            background: #00b894;
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: var(--secondary-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--accent-green);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .progress-bar {
+            width: 100px;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 8px auto;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-green);
+            transition: width 0.3s ease;
+        }
+
+        .games-table {
+            background: var(--secondary-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        .table-header {
+            display: grid;
+            grid-template-columns: 300px 1fr 100px 100px 120px;
+            padding: 15px 20px;
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .team-picks-header {
+            grid-template-columns: 300px 200px 120px 120px;
+        }
+
+        .results-header {
+            grid-template-columns: 120px 120px 100px 100px 100px 80px 100px;
+        }
+
+        .shared-picks-header {
+            grid-template-columns: 300px 120px 120px 120px 120px;
+        }
+
+        .game-row {
+            display: grid;
+            grid-template-columns: 300px 1fr 100px 100px 120px;
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.2s ease;
+            align-items: center;
+        }
+
+        .team-picks-row {
+            grid-template-columns: 300px 200px 120px 120px;
+        }
+
+        .results-row {
+            grid-template-columns: 120px 120px 100px 100px 100px 80px 100px;
+        }
+
+        .shared-picks-row {
+            grid-template-columns: 300px 120px 120px 120px 120px;
+        }
+
+        .game-row:hover {
+            background: var(--hover-bg);
+        }
+
+        .game-row:last-child {
+            border-bottom: none;
+        }
+
+        .game-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .matchup {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .game-time {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .teams-selection {
+            display: flex;
+            gap: 10px;
+        }
+
+        .team-option {
+            flex: 1;
+            padding: 8px 12px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            font-size: 12px;
+        }
+
+        .team-option:hover {
+            background: var(--hover-bg);
+            border-color: var(--accent-blue);
+        }
+
+        .team-option.selected {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+            color: white;
+        }
+
+        .team-name {
+            font-weight: 500;
+            margin-bottom: 2px;
+        }
+
+        .team-prob {
+            font-size: 11px;
+            color: var(--accent-green);
+        }
+
+        .prob-away, .prob-home {
+            font-size: 12px;
+            color: var(--accent-green);
+            text-align: center;
+        }
+
+        .confidence-input {
+            width: 60px;
+            padding: 6px 8px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-primary);
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .confidence-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            background: var(--secondary-bg);
+        }
+
+        .team-pick-display {
+            padding: 8px 12px;
+            background: var(--accent-purple);
+            border-radius: 6px;
+            color: white;
+            font-weight: 500;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .confidence-display {
+            text-align: center;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--accent-green);
+        }
+
+        .pick-display {
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: var(--card-bg);
+        }
+
+        .pick-display.correct {
+            background: var(--accent-green);
+            color: white;
+        }
+
+        .pick-display.incorrect {
+            background: var(--accent-red);
+            color: white;
+        }
+
+        .submit-section {
+            margin-top: 30px;
+            text-align: center;
+            position: sticky;
+            bottom: 20px;
+            background: var(--primary-bg);
+            padding: 20px 0;
+            border-radius: 8px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .submit-btn {
+            padding: 12px 30px;
+            background: var(--border-color);
+            border: none;
+            border-radius: 6px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: not-allowed;
+            transition: all 0.3s ease;
+        }
+
+        .submit-btn.ready {
+            background: var(--accent-green);
+            color: white;
+            cursor: pointer;
+            animation: pulse 2s infinite;
+            box-shadow: 0 4px 15px rgba(0, 212, 170, 0.3);
+        }
+
+        .submit-btn.ready:hover {
+            background: #00b894;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 212, 170, 0.4);
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 4px 15px rgba(0, 212, 170, 0.3); }
+            50% { box-shadow: 0 8px 25px rgba(0, 212, 170, 0.6); }
+            100% { box-shadow: 0 4px 15px rgba(0, 212, 170, 0.3); }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .loading-spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid var(--border-color);
+            border-top: 3px solid var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: var(--accent-green);
+            color: white;
+            border-radius: 6px;
+            font-size: 14px;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.error {
+            background: var(--accent-red);
+        }
+
+        .notification.info {
+            background: var(--accent-blue);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .results-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: var(--secondary-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .dropdown {
+            padding: 8px 12px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 14px;
+            min-width: 100px;
+        }
+
+        .dropdown:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .cumulative-totals {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 2px solid var(--accent-yellow);
+        }
+
+        .totals-title {
+            text-align: center;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--accent-yellow);
+            margin-bottom: 15px;
+        }
+
+        .totals-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .total-item {
+            text-align: center;
+            padding: 15px;
+            background: var(--secondary-bg);
+            border-radius: 6px;
+        }
+
+        .total-score {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--accent-green);
+        }
+
+        .total-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .results-game-row {
+            display: grid;
+            grid-template-columns: 120px 120px 100px 100px 100px 80px 100px;
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border-color);
+            align-items: center;
+            gap: 10px;
+        }
+
+        .results-game-row:hover {
+            background: var(--hover-bg);
+        }
+
+        .game-input {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            width: 100%;
+        }
+
+        .game-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .pick-input {
+            width: 70px;
+        }
+
+        .conf-input {
+            width: 40px;
+            text-align: center;
+        }
+
+        .add-game-btn {
+            padding: 8px 16px;
+            background: var(--accent-blue);
+            border: none;
+            border-radius: 6px;
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+            margin: 10px;
+        }
+
+        .add-game-btn:hover {
+            opacity: 0.8;
+        }
+
+        .team-picks-summary {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 2px solid var(--accent-purple);
+        }
+
+        .summary-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--accent-purple);
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .summary-stat {
+            text-align: center;
+            padding: 15px;
+            background: var(--secondary-bg);
+            border-radius: 6px;
+        }
+
+        .summary-stat-number {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--accent-green);
+        }
+
+        .summary-stat-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .share-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .share-modal.show {
+            display: flex;
+        }
+
+        .share-modal-content {
+            background: var(--secondary-bg);
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+        }
+
+        .share-modal h3 {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+
+        .share-link {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            word-break: break-all;
+            font-family: monospace;
+            font-size: 14px;
+            color: var(--accent-blue);
+        }
+
+        .copy-btn, .close-btn {
+            padding: 10px 20px;
+            margin: 10px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn {
+            background: var(--accent-green);
+            color: white;
+        }
+
+        .close-btn {
+            background: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .copy-btn:hover {
+            background: #00b894;
+        }
+
+        .close-btn:hover {
+            background: var(--hover-bg);
+        }
+
+        @media (max-width: 768px) {
+            .table-header, .game-row {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            
+            .teams-selection {
+                flex-direction: column;
+            }
+
+            .team-picks-header, .team-picks-row,
+            .results-header, .results-row,
+            .shared-picks-header, .shared-picks-row {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>NFL Office Pool</h1>
+            <div class="header-controls">
+                <div class="player-selector">
+                    <button class="player-tab active" data-player="Jarrett">Jarrett</button>
+                    <button class="player-tab" data-player="Connor">Connor</button>
+                    <button class="player-tab" data-player="Dad">Dad</button>
+                    <button class="player-tab" data-player="shared-picks">All Picks</button>
+                    <button class="player-tab team-picks" data-player="team-picks">Team Picks</button>
+                    <button class="player-tab results" data-player="results">Results</button>
+                </div>
+                <button class="refresh-btn" onclick="resetPlayerPicks()">Reset Current Player</button>
+                <button class="refresh-btn" onclick="resetAllPicks()" style="background: var(--accent-red); border-color: var(--accent-red);">Reset All</button>
+                <button class="share-btn" onclick="showShareModal()">Share Link</button>
+                <button class="refresh-btn" onclick="refreshGamesOnly()">Refresh Games</button>
+                <button class="refresh-btn" onclick="finalizeWeek()" style="background: var(--accent-purple); border-color: var(--accent-purple); color: white;">Finalize Week</button>
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-number" id="picks-made">0</div>
+                <div class="stat-label">Picks Made</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number" id="total-games">0</div>
+                <div class="stat-label">Total Games</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number" id="confidence-used">0</div>
+                <div class="stat-label">Points Used</div>
+            </div>
+            <div class="stat">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <div class="stat-label">Progress</div>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="loading-spinner"></div>
+            <div>Loading games...</div>
+        </div>
+
+        <!-- Individual Player Tabs -->
+        <div class="tab-content active" id="player-content">
+            <div class="games-table" id="games-table" style="display: none;">
+                <div class="table-header">
+                    <div>Game</div>
+                    <div>Team Selection</div>
+                    <div>Away Prob</div>
+                    <div>Home Prob</div>
+                    <div>Confidence</div>
+                </div>
+                <div id="games-container">
+                    <!-- Games will be loaded here -->
+                </div>
+            </div>
+            
+            <div class="submit-section" id="submit-section-player" style="display: none;">
+                <button class="submit-btn" id="submit-btn-player" onclick="submitPicks()">Complete All Players' Picks</button>
+            </div>
+        </div>
+
+        <!-- Shared Picks View -->
+        <div class="tab-content" id="shared-picks-content">
+            <div class="games-table" id="shared-picks-table" style="display: none;">
+                <div class="table-header shared-picks-header">
+                    <div>Game</div>
+                    <div>Jarrett</div>
+                    <div>Connor</div>
+                    <div>Dad</div>
+                    <div>Team Pick</div>
+                </div>
+                <div id="shared-picks-container">
+                    <!-- Shared picks will be loaded here -->
+                </div>
+            </div>
+            
+            <div class="submit-section" id="submit-section-shared" style="display: none;">
+                <button class="submit-btn" id="submit-btn-shared" onclick="submitPicks()">Submit All Picks</button>
+            </div>
+        </div>
+
+        <!-- Team Picks Tab -->
+        <div class="tab-content" id="team-picks-content">
+            <div class="team-picks-summary" id="team-picks-summary" style="display: none;">
+                <div class="summary-title">Final Team Picks</div>
+                <div class="summary-stats">
+                    <div class="summary-stat">
+                        <div class="summary-stat-number" id="total-team-points">0</div>
+                        <div class="summary-stat-label">Total Confidence Points</div>
+                    </div>
+                    <div class="summary-stat">
+                        <div class="summary-stat-number" id="avg-team-confidence">0</div>
+                        <div class="summary-stat-label">Average Confidence</div>
+                    </div>
+                    <div class="summary-stat">
+                        <div class="summary-stat-number" id="high-confidence-picks">0</div>
+                        <div class="summary-stat-label">High Confidence (12+)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="games-table" id="team-picks-table" style="display: none;">
+                <div class="table-header team-picks-header">
+                    <div>Game</div>
+                    <div>Team Pick</div>
+                    <div>Confidence</div>
+                    <div>Strategy</div>
+                </div>
+                <div id="team-picks-container">
+                    <!-- Team picks will be loaded here -->
+                </div>
+            </div>
+            
+            <div class="submit-section" id="submit-section-team" style="display: none;">
+                <button class="submit-btn" id="submit-btn-team" onclick="submitPicks()">Submit All Picks</button>
+            </div>
+        </div>
+
+        <!-- Results Tab -->
+        <div class="tab-content" id="results-content">
+            <!-- Filter Controls -->
+            <div class="results-controls">
+                <div class="control-group">
+                    <label for="year-dropdown">Year:</label>
+                    <select id="year-dropdown" class="dropdown" onchange="loadSeasonData()">
+                        <option value="2025">2025</option>
+                    </select>
+                </div>
+                
+                <div class="control-group">
+                    <label for="week-dropdown-results">Week:</label>
+                    <select id="week-dropdown-results" class="dropdown" onchange="loadWeekData()">
+                        <!-- Weeks 1-18 will be populated dynamically -->
+                    </select>
+                </div>
+                
+                <div class="control-group">
+                    <button class="refresh-btn" onclick="saveWeekResults()" id="save-results-btn" style="background: var(--accent-green); color: white;">
+                        Save Week Results
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cumulative Totals Display -->
+            <div class="cumulative-totals">
+                <div class="totals-title">2025 Season Totals</div>
+                <div class="totals-grid">
+                    <div class="total-item">
+                        <div class="total-score" id="total-jarrett">0</div>
+                        <div class="total-label">Jarrett</div>
+                    </div>
+                    <div class="total-item">
+                        <div class="total-score" id="total-connor">0</div>
+                        <div class="total-label">Connor</div>
+                    </div>
+                    <div class="total-item">
+                        <div class="total-score" id="total-dad">0</div>
+                        <div class="total-label">Dad</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Editable Games Table -->
+            <div class="games-table" id="results-table">
+                <div class="table-header results-header">
+                    <div>Away Team</div>
+                    <div>Home Team</div>
+                    <div>Jarrett</div>
+                    <div>Connor</div>
+                    <div>Dad</div>
+                    <div>Points</div>
+                    <div>Winner</div>
+                </div>
+                <div id="results-games-container">
+                    <!-- Editable game rows will be loaded here -->
+                </div>
+                <button class="add-game-btn" onclick="addGameRow()">+ Add Game</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Share Modal -->
+    <div class="share-modal" id="share-modal">
+        <div class="share-modal-content">
+            <h3>Share NFL Pool Link</h3>
+            <p>Send this link to Connor and Dad so they can make their picks:</p>
+            <div class="share-link" id="share-link"></div>
+            <button class="copy-btn" onclick="copyShareLink()">Copy Link</button>
+            <button class="close-btn" onclick="hideShareModal()">Close</button>
+        </div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script>
+        let games = [];
+        let currentWeekView = 'current';
+        let overrideMode = false;
+        let weekHistory = {};
+        let currentWeekData = {};
+        let currentPlayer = 'Jarrett';
+        let picks = {
+            Jarrett: {},
+            Connor: {},
+            Dad: {}
+        };
+        let results = {};
+        let seasonData = { year: 2025, weeks: {}, cumulativeTotals: { Jarrett: 0, Connor: 0, Dad: 0 } };
+        let currentWeek = 1;
+        let currentWeekGames = [];
+        let dataLoaded = false; // Track if initial data has been loaded
+
+        async function loadGames() {
+            try {
+                showNotification('Loading games...', 'info');
+                
+                // Load week info first
+                await loadWeekInfo();
+                
+                const response = await fetch('/api/games/refresh', { method: 'POST' });
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to load games: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error('No games found or invalid data format.');
+                }
+                
+                games = data;
+                cleanupOldPicks(); // Add this line
+                showNotification('Games loaded successfully');
+                
+            } catch (error) {
+                console.error('API Error:', error);
+                showNotification(`Error: ${error.message}`, 'error');
+                document.getElementById('loading').innerHTML = `
+                    <div style="text-align: center; color: var(--accent-red);">
+                        <h3>Unable to load games</h3>
+                        <p>${error.message}</p>
+                        <p>Make sure Flask server is running and scrape games first</p>
+                        <button class="refresh-btn" onclick="loadGames()" style="margin-top: 15px;">Try Again</button>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Set total games immediately when games are loaded
+            document.getElementById('total-games').textContent = games.length;
+            hideLoading();
+            renderGames();
+            
+            // Only load saved data on initial page load
+            if (!dataLoaded) {
+                await loadSavedData();
+                dataLoaded = true;
+            }
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('games-table').style.display = 'block';
+            document.getElementById('submit-section-player').style.display = 'block';
+        }
+
+        function renderGames() {
+            const container = document.getElementById('games-container');
+            container.innerHTML = '';
+
+            games.forEach(game => {
+                const gameRow = createGameRow(game);
+                container.appendChild(gameRow);
+            });
+        }
+
+        // Replace the selectTeam function with this corrected version
+        function selectTeam(gameId, team) {
+            const game = games.find(g => g.id === gameId);
+            const gameTime = new Date(game['Commence Time']);
+            if (gameTime < new Date()) {
+                showNotification('This game has already started and is locked.', 'error');
+                return;
+            }
+
+            console.log(`DEBUG selectTeam: Game ${gameId}, team ${team}, player ${currentPlayer}`);
+
+            document.getElementById(`team-${gameId}-away`).classList.remove('selected');
+            document.getElementById(`team-${gameId}-home`).classList.remove('selected');
+
+            if (team === game['Away Team']) {
+                document.getElementById(`team-${gameId}-away`).classList.add('selected');
+            } else {
+                document.getElementById(`team-${gameId}-home`).classList.add('selected');
+            }
+
+            if (!picks[currentPlayer]) picks[currentPlayer] = {};
+
+            const currentConfidence = picks[currentPlayer][gameId]?.confidence || '';
+            picks[currentPlayer][gameId] = { 
+                team: team, 
+                confidence: currentConfidence
+            };
+            
+            console.log(`DEBUG selectTeam: Updated picks for ${currentPlayer}:`, picks[currentPlayer]);
+
+            updateStats();
+            updateSharedViews();
+            autoSyncToServer();
+        }
+
+        async function refreshGamesOnly() {
+            const currentPicks = JSON.parse(JSON.stringify(picks));
+            const currentResults = JSON.parse(JSON.stringify(results));
+            
+            try {
+                showNotification('Refreshing games only...', 'info');
+                
+                const response = await fetch('/api/games/refresh', { method: 'POST' });
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to load games: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error('No games found or invalid data format.');
+                }
+                
+                games = data;
+                picks = currentPicks;
+                results = currentResults;
+                
+                document.getElementById('total-games').textContent = games.length;
+                renderGames();
+                loadPlayerPicks();
+                updateStats();
+                updateSharedViews();
+                
+                await lockCompletedGames();
+                
+                showNotification('Games refreshed, picks preserved', 'success');
+                
+            } catch (error) {
+                console.error('Refresh Error:', error);
+                showNotification(`Error refreshing games: ${error.message}`, 'error');
+                picks = currentPicks;
+                results = currentResults;
+            }
+        }
+
+        function createGameRow(game) {
+            const now = new Date();
+            const gameTime = new Date(game['Commence Time']);
+            const isCompleted = gameTime < now;
+            const completedClass = isCompleted ? 'completed' : '';
+
+            const formattedDate = gameTime.toLocaleString('en-US', {
+                weekday: 'short', month: 'short', day: 'numeric',
+                hour: 'numeric', minute: 'numeric', timeZoneName: 'short'
+            });
+
+            const row = document.createElement('div');
+            row.className = `game-row ${completedClass}`;
+            row.innerHTML = `
+                <div class="game-info">
+                    <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
+                    <div class="game-time">${formattedDate}</div>
+                </div>
+                <div class="teams-selection">
+                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Away Team']}')" id="team-${game.id}-away">
+                        <div class="team-name">${game['Away Team']}</div>
+                        <div class="team-prob">${game['Win Prob Away']}</div>
+                    </div>
+                    <div class="team-option ${isCompleted ? 'completed' : ''}" onclick="selectTeam('${game.id}', '${game['Home Team']}')" id="team-${game.id}-home">
+                        <div class="team-name">${game['Home Team']}</div>
+                        <div class="team-prob">${game['Win Prob Home']}</div>
+                    </div>
+                </div>
+                <div class="prob-away">${game['Win Prob Away']}</div>
+                <div class="prob-home">${game['Win Prob Home']}</div>
+                <div id="confidence-container-${game.id}"></div>
+            `;
+            
+            // Add confidence dropdown after creating the row
+            setTimeout(() => {
+                const container = document.getElementById(`confidence-container-${game.id}`);
+                if (container) {
+                    const currentPick = picks[currentPlayer]?.[game.id];
+                    const dropdown = createConfidenceDropdown(game.id, currentPick?.confidence || '');
+                    if (isCompleted) dropdown.disabled = true;
+                    container.appendChild(dropdown);
+                }
+            }, 0);
+            
+            return row;
+        }
+        
+        // Replace the updateConfidence function with this corrected version
+        function updateConfidence(gameId) {
+            const game = games.find(g => g.id === gameId);
+            const gameTime = new Date(game['Commence Time']);
+            if (gameTime < new Date()) {
+                showNotification('This game has already started and is locked.', 'error');
+                document.getElementById(`confidence-${gameId}`).disabled = true;
+                return;
+            }
+
+            const select = document.getElementById(`confidence-${gameId}`);
+            const value = select.value;
+            
+            console.log(`DEBUG: Updating confidence for game ${gameId}, player ${currentPlayer}, value ${value}`);
+            
+            // Handle clearing the confidence value
+            if (value === '' || value === null) {
+                if (picks[currentPlayer] && picks[currentPlayer][gameId]) {
+                    delete picks[currentPlayer][gameId].confidence;
+                    // If no team is selected either, remove the entire pick
+                    if (!picks[currentPlayer][gameId].team) {
+                        delete picks[currentPlayer][gameId];
+                    }
+                }
+                console.log(`DEBUG: Cleared confidence for game ${gameId}`);
+                updateStats();
+                updateSharedViews();
+                autoSyncToServer();
+                return;
+            }
+            
+            const intValue = parseInt(value);
+            if (intValue >= 1 && intValue <= games.length) {
+                // Only check current player's picks for current games (not old data)
+                const currentPlayerPicks = picks[currentPlayer] || {};
+                
+                // Filter to only include picks for games that exist in current games list
+                const currentGameIds = new Set(games.map(g => g.id));
+                const validCurrentPicks = Object.entries(currentPlayerPicks)
+                    .filter(([id, pick]) => currentGameIds.has(id) && id !== gameId && pick && pick.confidence && pick.team);
+                
+                const usedValues = validCurrentPicks.map(([id, pick]) => parseInt(pick.confidence));
+                
+                console.log(`DEBUG: Current player picks:`, currentPlayerPicks);
+                console.log(`DEBUG: Valid current picks:`, validCurrentPicks);
+                console.log(`DEBUG: Used confidence values:`, usedValues);
+                
+                if (usedValues.includes(intValue)) {
+                    showNotification(`Confidence point ${intValue} already used!`, 'error');
+                    select.value = '';
+                    return;
+                }
+                
+                // Initialize picks structure if needed
+                if (!picks[currentPlayer]) picks[currentPlayer] = {};
+                if (!picks[currentPlayer][gameId]) picks[currentPlayer][gameId] = {};
+                
+                picks[currentPlayer][gameId].confidence = intValue;
+                console.log(`DEBUG: Set confidence ${intValue} for game ${gameId}`);
+            }
+            
+            updateStats();
+            updateSharedViews();
+            autoSyncToServer();
+        }
+
+        function switchPlayer(player) {
+            if (player === 'team-picks') {
+                showTeamPicks();
+                return;
+            }
+            
+            if (player === 'results') {
+                showResults();
+                return;
+            }
+            
+            if (player === 'shared-picks') {
+                showSharedPicks();
+                return;
+            }
+
+            currentPlayer = player;
+            document.querySelectorAll('.player-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector(`[data-player="${player}"]`).classList.add('active');
+            
+            document.getElementById('player-content').classList.add('active');
+            document.getElementById('team-picks-content').classList.remove('active');
+            document.getElementById('results-content').classList.remove('active');
+            document.getElementById('shared-picks-content').classList.remove('active');
+            
+            loadPlayerPicks();
+            updateStats();
+        }
+
+        function showSharedPicks() {
+            document.querySelectorAll('.player-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector('[data-player="shared-picks"]').classList.add('active');
+            
+            document.getElementById('player-content').classList.remove('active');
+            document.getElementById('team-picks-content').classList.remove('active');
+            document.getElementById('results-content').classList.remove('active');
+            document.getElementById('shared-picks-content').classList.add('active');
+            
+            renderSharedPicks();
+        }
+
+        function showTeamPicks() {
+            document.querySelectorAll('.player-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector('.player-tab.team-picks').classList.add('active');
+            
+            document.getElementById('player-content').classList.remove('active');
+            document.getElementById('shared-picks-content').classList.remove('active');
+            document.getElementById('results-content').classList.remove('active');
+            document.getElementById('team-picks-content').classList.add('active');
+            
+            updateTeamPicksStats();
+            renderTeamPicks();
+        }
+
+        function showResults() {
+            document.querySelectorAll('.player-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector('.player-tab.results').classList.add('active');
+            
+            document.getElementById('player-content').classList.remove('active');
+            document.getElementById('shared-picks-content').classList.remove('active');
+            document.getElementById('team-picks-content').classList.remove('active');
+            document.getElementById('results-content').classList.add('active');
+            
+            initializeResultsTab();
+        }
+
+        function renderSharedPicks() {
+            const container = document.getElementById('shared-picks-container');
+            const table = document.getElementById('shared-picks-table');
+            const submitSection = document.getElementById('submit-section-shared');
+            
+            container.innerHTML = '';
+            
+            if (games.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                        <h3>No games loaded</h3>
+                        <p>Load games first to view picks.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            games.forEach(game => {
+                const teamPick = calculateGameTeamPick(game, picks);
+                const row = document.createElement('div');
+                row.className = 'game-row shared-picks-row';
+                
+                const jarrettPick = picks.Jarrett[game.id];
+                const connorPick = picks.Connor[game.id];
+                const dadPick = picks.Dad[game.id];
+                
+                row.innerHTML = `
+                    <div class="game-info">
+                        <div class="matchup">${game['Away Team']} @ ${game['Home Team']}</div>
+                        <div class="game-time">${new Date(game['Commence Time']).toLocaleDateString()}</div>
+                    </div>
+                    <div class="pick-display">
+                        ${jarrettPick ? `${jarrettPick.team} (${jarrettPick.confidence || '?'})` : 'No pick'}
+                    </div>
+                    <div class="pick-display">
+                        ${connorPick ? `${connorPick.team} (${connorPick.confidence || '?'})` : 'No pick'}
+                    </div>
+                    <div class="pick-display">
+                        ${dadPick ? `${dadPick.team} (${dadPick.confidence || '?'})` : 'No pick'}
+                    </div>
+                    <div class="team-pick-display">
+                        ${teamPick ? `${teamPick.pick} (${teamPick.confidence})` : 'TBD'}
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+            
+            table.style.display = 'block';
+            submitSection.style.display = 'block';
+        }
+
+        function calculateGameTeamPick(game, picksData) {
+            const teamVotes = { away: [], home: [] };
+            const picksToUse = picksData || picks;
+            
+            ['Jarrett', 'Connor', 'Dad'].forEach(player => {
+                const pick = picksToUse[player] ? picksToUse[player][game.id] : null;
+                if (pick && pick.team && pick.confidence) {
+                    if (pick.team === game['Away Team']) {
+                        teamVotes.away.push(parseInt(pick.confidence));
+                    } else if (pick.team === game['Home Team']) {
+                        teamVotes.home.push(parseInt(pick.confidence));
+                    }
+                }
+            });
+            
+            if (teamVotes.away.length === 0 && teamVotes.home.length === 0) {
+                return null;
+            }
+            
+            let teamPick, rawConfidence;
+            
+            const awaySum = teamVotes.away.reduce((a, b) => a + b, 0);
+            const homeSum = teamVotes.home.reduce((a, b) => a + b, 0);
+            
+            if (teamVotes.away.length > teamVotes.home.length) {
+                teamPick = game['Away Team'];
+                rawConfidence = awaySum - homeSum;
+            } else if (teamVotes.home.length > teamVotes.away.length) {
+                teamPick = game['Home Team'];
+                rawConfidence = homeSum - awaySum;
+            } else if (teamVotes.away.length === teamVotes.home.length) {
+                if (awaySum >= homeSum) {
+                    teamPick = game['Away Team'];
+                    rawConfidence = awaySum - homeSum;
+                } else {
+                    teamPick = game['Home Team'];
+                    rawConfidence = homeSum - awaySum;
+                }
+            }
+            
+            return { pick: teamPick, confidence: rawConfidence };
+        }
+
+        function calculateTeamPicks(gamesParam, picksParam) {
+            const teamPicks = {};
+            const gamePicksWithRawConfidence = [];
+            const gamesToUse = gamesParam || games;
+            const picksToUse = picksParam || picks;
+            
+            if (!gamesToUse || !picksToUse) return teamPicks;
+            
+            gamesToUse.forEach(game => {
+                const teamPick = calculateGameTeamPick(game, picksToUse);
+                if (teamPick) {
+                    gamePicksWithRawConfidence.push({
+                        gameId: game.id,
+                        game: game,
+                        pick: teamPick.pick,
+                        rawConfidence: teamPick.confidence,
+                        gameTime: new Date(game['Commence Time'])
+                    });
+                }
+            });
+            
+            gamePicksWithRawConfidence.sort((a, b) => {
+                if (a.rawConfidence === b.rawConfidence) {
+                    return b.gameTime - a.gameTime;
+                }
+                return a.rawConfidence - b.rawConfidence;
+            });
+            
+            gamePicksWithRawConfidence.forEach((gamePick, index) => {
+                const finalConfidencePoints = index + 1;
+                
+                teamPicks[gamePick.gameId] = {
+                    game: gamePick.game,
+                    pick: gamePick.pick,
+                    confidence: finalConfidencePoints,
+                    strategy: 'Calculated'
+                };
+            });
+            
+            return teamPicks;
+        }
+
+        function updateTeamPicksStats() {
+            const teamPicks = calculateTeamPicks();
+            const confidenceValues = Object.values(teamPicks).map(pick => pick.confidence);
+            const totalPoints = confidenceValues.reduce((a, b) => a + b, 0);
+            
+            document.getElementById('picks-made').textContent = Object.keys(teamPicks).length;
+            document.getElementById('confidence-used').textContent = totalPoints;
+            document.getElementById('progress-fill').style.width = '100%';
+        }
+
+        function renderTeamPicks() {
+            const teamPicks = calculateTeamPicks();
+            const container = document.getElementById('team-picks-container');
+            const summary = document.getElementById('team-picks-summary');
+            const table = document.getElementById('team-picks-table');
+            const submitSection = document.getElementById('submit-section-team');
+            
+            container.innerHTML = '';
+            
+            const allPicksComplete = checkAllPicksComplete();
+            
+            if (!allPicksComplete) {
+                summary.style.display = 'none';
+                table.style.display = 'none';
+                submitSection.style.display = 'none';
+                
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                        <h3>Team picks will appear here once all players complete their selections</h3>
+                        <p>Complete all individual picks first to see the final team picks.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const confidenceValues = Object.values(teamPicks).map(pick => pick.confidence);
+            const totalPoints = confidenceValues.reduce((a, b) => a + b, 0);
+            const avgConfidence = Math.round(totalPoints / confidenceValues.length);
+            const highConfidencePicks = confidenceValues.filter(conf => conf >= 12).length;
+            
+            document.getElementById('total-team-points').textContent = totalPoints;
+            document.getElementById('avg-team-confidence').textContent = avgConfidence;
+            document.getElementById('high-confidence-picks').textContent = highConfidencePicks;
+            
+            Object.values(teamPicks).forEach(pick => {
+                const row = document.createElement('div');
+                row.className = 'game-row team-picks-row';
+                row.innerHTML = `
+                    <div class="game-info">
+                        <div class="matchup">${pick.game['Away Team']} @ ${pick.game['Home Team']}</div>
+                        <div class="game-time">${new Date(pick.game['Commence Time']).toLocaleDateString()}</div>
+                    </div>
+                    <div class="team-pick-display">${pick.pick}</div>
+                    <div class="confidence-display">${pick.confidence}</div>
+                    <div class="confidence-display">${pick.strategy}</div>
+                `;
+                container.appendChild(row);
+            });
+            
+            summary.style.display = 'block';
+            table.style.display = 'block';
+            submitSection.style.display = 'block';
+        }
+
+        function updateSharedViews() {
+            if (document.getElementById('shared-picks-content').classList.contains('active')) {
+                renderSharedPicks();
+            }
+            
+            if (document.getElementById('team-picks-content').classList.contains('active')) {
+                renderTeamPicks();
+            }
+            
+            if (document.getElementById('results-content').classList.contains('active')) {
+                renderWeekGames(currentWeekGames);
+            }
+        }
+
+        function resetPlayerPicks() {
+            if (document.getElementById('results-content').classList.contains('active')) {
+                showNotification('Cannot reset picks from Results tab', 'error');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to reset all picks for ${currentPlayer}? This cannot be undone.`)) {
+                picks[currentPlayer] = {};
+                loadPlayerPicks();
+                updateStats();
+                updateSharedViews();
+                submitPicksToServer();
+                showNotification(`${currentPlayer}'s picks have been reset.`, 'info');
+            }
+        }
+
+        function resetAllPicks() {
+            if (document.getElementById('results-content').classList.contains('active')) {
+                showNotification('Cannot reset picks from Results tab', 'error');
+                return;
+            }
+            
+            if (confirm('Are you sure you want to reset ALL picks for ALL players? This cannot be undone.')) {
+                picks = { Jarrett: {}, Connor: {}, Dad: {} };
+                results = {};
+                loadPlayerPicks();
+                updateStats();
+                updateSharedViews();
+                submitPicksToServer();
+                showNotification('All picks have been reset.', 'info');
+            }
+        }
+
+        function autoSyncToServer() {
+            clearTimeout(window.syncTimeout);
+            window.syncTimeout = setTimeout(() => {
+                submitPicksToServer();
+            }, 1000);
+        }
+        // Auto-refresh picks from server every 5 seconds
+        setInterval(async function() {
+            if (!document.getElementById('results-content').classList.contains('active')) {
+                try {
+                    const response = await fetch('/api/picks');
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (data.picks) {
+                            // MERGE server picks with local picks instead of replacing
+                            Object.keys(data.picks).forEach(player => {
+                                if (player !== currentPlayer) {
+                                    // Only update OTHER players' picks, not current player
+                                    picks[player] = data.picks[player];
+                                }
+                            });
+                            updateSharedViews();
+                        }
+                    }
+                } catch (error) {
+                    console.log('Auto-refresh failed:', error);
+                }
+            }
+        }, 5000);
+        function createConfidenceDropdown(gameId, currentValue = '') {
+            const select = document.createElement('select');
+            select.className = 'confidence-input';
+            select.id = `confidence-${gameId}`;
+            
+            // Add placeholder option
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = '?';
+            placeholder.disabled = true;
+            if (!currentValue) placeholder.selected = true;
+            select.appendChild(placeholder);
+            
+            // Add blank option for clearing values
+            const blankOption = document.createElement('option');
+            blankOption.value = '';
+            blankOption.textContent = '-- Clear --';
+            select.appendChild(blankOption);
+            
+            // Add options 1 to total games
+            for (let i = 1; i <= games.length; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i;
+                if (currentValue == i) option.selected = true;
+                select.appendChild(option);
+            }
+            
+            select.onchange = () => updateConfidence(gameId);
+            
+            return select;
+        }
+        function loadPlayerPicks() {
+            document.querySelectorAll('.team-option').forEach(team => team.classList.remove('selected'));
+            
+            const playerPicks = picks[currentPlayer] || {};
+            console.log(`DEBUG loadPlayerPicks: Loading picks for ${currentPlayer}:`, playerPicks);
+            
+            Object.entries(playerPicks).forEach(([gameId, pick]) => {
+                if (pick.team) {
+                    const game = games.find(g => g.id == gameId);
+                    if (game) {
+                        if (pick.team === game['Away Team']) {
+                            document.getElementById(`team-${gameId}-away`)?.classList.add('selected');
+                        } else if (pick.team === game['Home Team']) {
+                            document.getElementById(`team-${gameId}-home`)?.classList.add('selected');
+                        }
+                    }
+                }
+                
+                if (pick.confidence) {
+                    const dropdown = document.getElementById(`confidence-${gameId}`);
+                    if (dropdown) {
+                        dropdown.value = pick.confidence;
+                    }
+                }
+            });
+        }
+
+        function checkAllPicksComplete() {
+            return ['Jarrett', 'Connor', 'Dad'].every(player => {
+                const playerPicks = picks[player] || {};
+                const hasAllPicks = Object.keys(playerPicks).length === games.length;
+                const hasAllConfidence = Object.values(playerPicks).every(pick => pick.team && pick.confidence);
+                return hasAllPicks && hasAllConfidence;
+            });
+        }
+
+        function updateStats() {
+            // Don't update stats until data is properly loaded
+            if (!dataLoaded || !currentPlayer || !picks || !games || games.length === 0) {
+                document.getElementById('picks-made').textContent = '0';
+                document.getElementById('total-games').textContent = games ? games.length : '0';
+                document.getElementById('confidence-used').textContent = '0';
+                document.getElementById('progress-fill').style.width = '0%';
+                return;
+            }
+            
+            // Only use current player's picks that match current games
+            const playerPicks = picks[currentPlayer] || {};
+            const currentGameIds = new Set(games.map(g => g.id));
+            
+            console.log(`DEBUG updateStats: Player ${currentPlayer}, total games ${games.length}`);
+            console.log(`DEBUG updateStats: All player picks:`, playerPicks);
+            console.log(`DEBUG updateStats: Current game IDs:`, Array.from(currentGameIds));
+            
+            // Count only valid picks with both team and confidence that match current games
+            const validPicks = Object.entries(playerPicks).filter(([gameId, pick]) => {
+                const gameExists = currentGameIds.has(gameId);
+                const hasValidPick = pick && 
+                    pick.team && 
+                    pick.confidence && 
+                    typeof pick.team === 'string' && 
+                    pick.team.trim() !== '' && 
+                    !isNaN(parseInt(pick.confidence)) &&
+                    parseInt(pick.confidence) > 0;
+                
+                console.log(`DEBUG updateStats: Game ${gameId} - exists: ${gameExists}, valid: ${hasValidPick}, pick:`, pick);
+                
+                return gameExists && hasValidPick;
+            });
+            
+            const picksMade = validPicks.length;
+            const confidenceUsed = validPicks
+                .map(([gameId, pick]) => parseInt(pick.confidence) || 0)
+                .reduce((sum, conf) => sum + conf, 0);
+            
+            console.log(`DEBUG updateStats: Valid picks: ${picksMade}, confidence used: ${confidenceUsed}`);
+            
+            document.getElementById('picks-made').textContent = picksMade;
+            document.getElementById('total-games').textContent = games.length;
+            document.getElementById('confidence-used').textContent = confidenceUsed;
+            
+            const progress = games.length > 0 ? (picksMade / games.length) * 100 : 0;
+            document.getElementById('progress-fill').style.width = `${progress}%`;
+            
+            // Update submit buttons
+            const allPlayersDone = checkAllPicksComplete();
+            const submitBtns = ['submit-btn-player', 'submit-btn-shared', 'submit-btn-team'];
+            
+            submitBtns.forEach(btnId => {
+                const btn = document.getElementById(btnId);
+                if (btn) {
+                    if (allPlayersDone) {
+                        btn.disabled = false;
+                        btn.textContent = 'Submit All Picks';
+                        btn.classList.add('ready');
+                    } else {
+                        btn.disabled = true;
+                        btn.textContent = 'Complete All Players\' Picks';
+                        btn.classList.remove('ready');
+                    }
+                }
+            });
+        }
+        function cleanupOldPicks() {
+            // Don't cleanup until we've loaded and archived old data
+            if (!dataLoaded) {
+                console.log('DEBUG cleanupOldPicks: Skipping cleanup until data is loaded');
+                return;
+            }
+            // Remove picks that don't correspond to current games
+            const currentGameIds = new Set(games.map(game => game.id));
+            
+            console.log(`DEBUG cleanupOldPicks: Current game IDs:`, Array.from(currentGameIds));
+            console.log(`DEBUG cleanupOldPicks: Before cleanup:`, picks);
+            
+            ['Jarrett', 'Connor', 'Dad'].forEach(player => {
+                if (picks[player]) {
+                    const oldPicksCount = Object.keys(picks[player]).length;
+                    const cleanedPicks = {};
+                    Object.entries(picks[player]).forEach(([gameId, pick]) => {
+                        if (currentGameIds.has(gameId)) {
+                            cleanedPicks[gameId] = pick;
+                        }
+                    });
+                    picks[player] = cleanedPicks;
+                    const newPicksCount = Object.keys(picks[player]).length;
+                    
+                    console.log(`DEBUG cleanupOldPicks: Player ${player} - removed ${oldPicksCount - newPicksCount} old picks`);
+                }
+            });
+            
+            console.log(`DEBUG cleanupOldPicks: After cleanup:`, picks);
+        }
+        async function loadPicksFromServer() {
+            try {
+                const response = await fetch('/api/picks');
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.picks) {
+                        picks = data.picks;
+                    } else {
+                        picks = { Jarrett: {}, Connor: {}, Dad: {} };
+                    }
+                } else {
+                    picks = { Jarrett: {}, Connor: {}, Dad: {} };
+                }
+            } catch (error) {
+                console.log('No server picks found, starting fresh');
+                picks = { Jarrett: {}, Connor: {}, Dad: {} };
+            }
+        }
+
+        async function submitPicks() {
+            try {
+                showNotification('Submitting picks...', 'info');
+                
+                const count = await submitPicksToServer();
+                
+                showNotification(`${count} picks submitted successfully!`, 'success');
+                
+                setTimeout(() => {
+                    showTeamPicks();
+                    showNotification('Check out your team picks!', 'info');
+                }, 1500);
+
+            } catch (error) {
+                console.error('Submission error:', error);
+                showNotification('Submission failed. Check console for details.', 'error');
+            }
+        }
+
+        async function submitPicksToServer() {
+            try {
+                let submittedCount = 0;
+                let submissionPromises = [];
+
+                for (const player of ['Jarrett', 'Connor', 'Dad']) {
+                    const playerPicks = picks[player] || {};
+                    for (const gameId in playerPicks) {
+                        const pick = playerPicks[gameId];
+                        
+                        if (pick.team && pick.confidence) {
+                            const submissionData = {
+                                participant: player,
+                                game_id: gameId,
+                                pick: pick.team,
+                                confidence: pick.confidence
+                            };
+
+                            const promise = fetch('/api/picks', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(submissionData)
+                            }).then(response => {
+                                if (response.ok) submittedCount++;
+                            });
+                            submissionPromises.push(promise);
+                        }
+                    }
+                }
+                
+                await Promise.all(submissionPromises);
+                return submittedCount;
+                
+            } catch (error) {
+                console.error('Sync error:', error);
+            }
+        }
+
+        async function loadResultsFromServer() {
+            try {
+                const response = await fetch('/api/results');
+                if (response.ok) {
+                    results = await response.json();
+                }
+            } catch (error) {
+                console.log('No server results found');
+            }
+        }
+
+        async function lockCompletedGames() {
+            const now = new Date();
+            let hasLockedGames = false;
+            
+            games.forEach(game => {
+                const gameTime = new Date(game['Commence Time']);
+                if (gameTime < now) {
+                    const awayTeam = document.getElementById(`team-${game.id}-away`);
+                    const homeTeam = document.getElementById(`team-${game.id}-home`);
+                    const confidenceInput = document.getElementById(`confidence-${game.id}`);
+                    
+                    if (awayTeam) {
+                        awayTeam.onclick = null;
+                        awayTeam.style.cursor = 'not-allowed';
+                        awayTeam.style.opacity = '0.6';
+                    }
+                    if (homeTeam) {
+                        homeTeam.onclick = null;
+                        homeTeam.style.cursor = 'not-allowed';
+                        homeTeam.style.opacity = '0.6';
+                    }
+                    if (confidenceInput) {
+                        confidenceInput.disabled = true;
+                        confidenceInput.style.opacity = '0.6';
+                    }
+                    hasLockedGames = true;
+                }
+            });
+            
+            if (hasLockedGames) {
+                showNotification('Some games have started and are now locked', 'info');
+            }
+        }
+
+        async function loadSavedData() {
+            // First check if we should clear picks for new week
+            try {
+                const clearResponse = await fetch('/api/should-clear-picks');
+                if (clearResponse.ok) {
+                    const clearData = await clearResponse.json();
+                    if (clearData.should_clear) {
+                        console.log('New week detected - starting with fresh picks');
+                        picks = { Jarrett: {}, Connor: {}, Dad: {} };
+                        results = {};
+                        loadPlayerPicks();
+                        updateStats();
+                        updateSharedViews();
+                        return; // Don't load old data
+                    }
+                }
+            } catch (error) {
+                console.log('Could not check week status, loading saved data');
+            }
+            
+            // Load existing data if not a new week
+            await loadPicksFromServer();
+            await loadResultsFromServer();
+            
+            loadPlayerPicks();
+            updateStats();
+            updateSharedViews();
+        }
+
+        // NEW RESULTS TAB FUNCTIONS
+        async function initializeResultsTab() {
+            await loadSeasonData();
+            populateResultsWeekDropdown();
+            loadWeekData();
+        }
+
+        async function loadSeasonData() {
+            try {
+                const response = await fetch('/api/season-data');
+                if (response.ok) {
+                    seasonData = await response.json();
+                    updateCumulativeTotals();
+                }
+            } catch (error) {
+                console.error('Error loading season data:', error);
+            }
+        }
+
+        function populateResultsWeekDropdown() {
+            const dropdown = document.getElementById('week-dropdown-results');
+            dropdown.innerHTML = '';
+            
+            for (let week = 1; week <= 18; week++) {
+                const option = document.createElement('option');
+                option.value = week;
+                option.textContent = `Week ${week}`;
+                dropdown.appendChild(option);
+            }
+        }
+
+        async function loadWeekData() {
+            const weekDropdown = document.getElementById('week-dropdown-results');
+            currentWeek = parseInt(weekDropdown.value);
+            
+            try {
+                const response = await fetch(`/api/season-data/week/${currentWeek}`);
+                if (response.ok) {
+                    const weekData = await response.json();
+                    currentWeekGames = weekData.games || createBlankGames();
+                    renderWeekGames(currentWeekGames);
+                }
+            } catch (error) {
+                console.error('Error loading week data:', error);
+                currentWeekGames = createBlankGames();
+                renderWeekGames(currentWeekGames);
+            }
+        }
+
+        function createBlankGames() {
+            const games = [];
+            for (let i = 0; i < 16; i++) {
+                games.push({
+                    id: `game_${i + 1}`,
+                    away_team: '',
+                    home_team: '',
+                    Jarrett: { team: '', confidence: '' },
+                    Connor: { team: '', confidence: '' },
+                    Dad: { team: '', confidence: '' },
+                    winner: ''
+                });
+            }
+            return games;
+        }
+
+        function renderWeekGames(games) {
+            const container = document.getElementById('results-games-container');
+            container.innerHTML = '';
+            
+            games.forEach((game, index) => {
+                const row = createResultsGameRow(game, index);
+                container.appendChild(row);
+            });
+        }
+
+        function createResultsGameRow(game, index) {
+            const row = document.createElement('div');
+            row.className = 'results-game-row';
+            
+            const jarrettPoints = calculatePoints(game.Jarrett, game.winner);
+            const connorPoints = calculatePoints(game.Connor, game.winner);
+            const dadPoints = calculatePoints(game.Dad, game.winner);
+            
+            const allTeams = [...new Set([
+                game.away_team, 
+                game.home_team,
+                game.Jarrett?.team,
+                game.Connor?.team,
+                game.Dad?.team
+            ].filter(team => team))];
+            
+            row.innerHTML = `
+                <input type="text" class="game-input" placeholder="Away Team" 
+                    value="${game.away_team || ''}" onchange="updateGame(${index}, 'away_team', this.value)">
+                
+                <input type="text" class="game-input" placeholder="Home Team" 
+                    value="${game.home_team || ''}" onchange="updateGame(${index}, 'home_team', this.value)">
+                
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                    <select class="game-input pick-input" onchange="updatePick(${index}, 'Jarrett', 'team', this.value)">
+                        <option value="">Pick</option>
+                        ${allTeams.map(team => `<option value="${team}" ${game.Jarrett?.team === team ? 'selected' : ''}>${team}</option>`).join('')}
+                    </select>
+                    <input type="number" class="game-input conf-input" placeholder="Pts" min="1" max="16"
+                        value="${game.Jarrett?.confidence || ''}" onchange="updatePick(${index}, 'Jarrett', 'confidence', this.value)">
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                    <select class="game-input pick-input" onchange="updatePick(${index}, 'Connor', 'team', this.value)">
+                        <option value="">Pick</option>
+                        ${allTeams.map(team => `<option value="${team}" ${game.Connor?.team === team ? 'selected' : ''}>${team}</option>`).join('')}
+                    </select>
+                    <input type="number" class="game-input conf-input" placeholder="Pts" min="1" max="16"
+                        value="${game.Connor?.confidence || ''}" onchange="updatePick(${index}, 'Connor', 'confidence', this.value)">
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                    <select class="game-input pick-input" onchange="updatePick(${index}, 'Dad', 'team', this.value)">
+                        <option value="">Pick</option>
+                        ${allTeams.map(team => `<option value="${team}" ${game.Dad?.team === team ? 'selected' : ''}>${team}</option>`).join('')}
+                    </select>
+                    <input type="number" class="game-input conf-input" placeholder="Pts" min="1" max="16"
+                        value="${game.Dad?.confidence || ''}" onchange="updatePick(${index}, 'Dad', 'confidence', this.value)">
+                </div>
+                
+                <div style="text-align: center; font-weight: 600; color: var(--accent-green);">
+                    J:${jarrettPoints} C:${connorPoints} D:${dadPoints}
+                </div>
+                
+                <select class="game-input" onchange="updateGame(${index}, 'winner', this.value)">
+                    <option value="">Winner</option>
+                    ${allTeams.map(team => `<option value="${team}" ${game.winner === team ? 'selected' : ''}>${team}</option>`).join('')}
+                </select>
+            `;
+            
+            return row;
+        }
+
+        function updateGame(index, field, value) {
+            if (!currentWeekGames[index]) {
+                currentWeekGames[index] = { Jarrett: {}, Connor: {}, Dad: {} };
+            }
+            currentWeekGames[index][field] = value;
+            
+            setTimeout(() => renderWeekGames(currentWeekGames), 100);
+        }
+
+        function updatePick(index, player, field, value) {
+            if (!currentWeekGames[index]) {
+                currentWeekGames[index] = { Jarrett: {}, Connor: {}, Dad: {} };
+            }
+            if (!currentWeekGames[index][player]) {
+                currentWeekGames[index][player] = {};
+            }
+            currentWeekGames[index][player][field] = value;
+            
+            setTimeout(() => renderWeekGames(currentWeekGames), 100);
+        }
+
+        function calculatePoints(pick, winner) {
+            if (pick && pick.team && pick.confidence && pick.team === winner) {
+                return parseInt(pick.confidence) || 0;
+            }
+            return 0;
+        }
+
+        function addGameRow() {
+            const newGame = {
+                id: `game_${currentWeekGames.length + 1}`,
+                away_team: '',
+                home_team: '',
+                Jarrett: { team: '', confidence: '' },
+                Connor: { team: '', confidence: '' },
+                Dad: { team: '', confidence: '' },
+                winner: ''
+            };
+            
+            currentWeekGames.push(newGame);
+            renderWeekGames(currentWeekGames);
+        }
+
+        async function saveWeekResults() {
+            try {
+                showNotification('Saving week results...', 'info');
+                
+                const response = await fetch(`/api/season-data/week/${currentWeek}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ games: currentWeekGames })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    seasonData = result.data;
+                    updateCumulativeTotals();
+                    showNotification(`Week ${currentWeek} saved successfully!`, 'success');
+                } else {
+                    throw new Error('Failed to save week results');
+                }
+                
+            } catch (error) {
+                console.error('Error saving week:', error);
+                showNotification('Error saving week results', 'error');
+            }
+        }
+
+        function updateCumulativeTotals() {
+            const totals = seasonData.cumulativeTotals || { Jarrett: 0, Connor: 0, Dad: 0 };
+            
+            document.getElementById('total-jarrett').textContent = totals.Jarrett;
+            document.getElementById('total-connor').textContent = totals.Connor;
+            document.getElementById('total-dad').textContent = totals.Dad;
+        }
+
+        let weekInfo = {};
+
+        async function loadWeekInfo() {
+            try {
+                const response = await fetch('/api/current-week-info');
+                if (response.ok) {
+                    weekInfo = await response.json();
+                    return weekInfo;
+                }
+            } catch (error) {
+                console.error('Error loading week info:', error);
+            }
+            return null;
+        }
+
+        async function finalizeWeek() {
+            if (!confirm('Are you sure you want to finalize this week? This will lock all picks and save them permanently.')) {
+                return;
+            }
+            
+            try {
+                const currentWeek = getCurrentWeek();
+                const weekData = {
+                    games: games,
+                    picks: picks,
+                    results: results,
+                    teamPicks: calculateTeamPicks(),
+                    finalizedAt: new Date().toISOString(),
+                    scores: calculateWeeklyScores()
+                };
+                
+                const response = await fetch('/api/season', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        week: currentWeek,
+                        data: weekData
+                    })
+                });
+                
+                if (response.ok) {
+                    showNotification(`Week ${currentWeek} finalized and saved!`, 'success');
+                } else {
+                    throw new Error('Failed to save week data');
+                }
+                
+            } catch (error) {
+                showNotification('Error finalizing week: ' + error.message, 'error');
+            }
+        }
+
+        function calculateWeeklyScores() {
+            let scores = { Jarrett: 0, Connor: 0, Dad: 0, Team: 0 };
+            
+            games.forEach(game => {
+                const winner = results[game.id];
+                if (!winner) return;
+                
+                ['Jarrett', 'Connor', 'Dad'].forEach(player => {
+                    const pick = picks[player][game.id];
+                    if (pick?.team === winner) {
+                        scores[player] += parseInt(pick.confidence || 0);
+                    }
+                });
+                
+                const teamPicks = calculateTeamPicks();
+                const teamPick = teamPicks[game.id];
+                if (teamPick?.pick === winner) {
+                    scores.Team += parseInt(teamPick.confidence || 0);
+                }
+            });
+            
+            return scores;
+        }
+
+        function getCurrentWeek() {
+            const now = new Date();
+            const seasonStart = new Date('2024-09-05');
+            const weeksDiff = Math.floor((now - seasonStart) / (7 * 24 * 60 * 60 * 1000));
+            return Math.max(1, weeksDiff + 1);
+        }
+
+        function showShareModal() {
+            const modal = document.getElementById('share-modal');
+            const shareLink = document.getElementById('share-link');
+            
+            const currentUrl = window.location.href;
+            shareLink.textContent = currentUrl;
+            
+            modal.classList.add('show');
+        }
+
+        function hideShareModal() {
+            document.getElementById('share-modal').classList.remove('show');
+        }
+
+        function copyShareLink() {
+            const shareLink = document.getElementById('share-link');
+            
+            navigator.clipboard.writeText(shareLink.textContent).then(() => {
+                showNotification('Link copied to clipboard!');
+            }).catch(() => {
+                const textArea = document.createElement('textarea');
+                textArea.value = shareLink.textContent;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                showNotification('Link copied to clipboard!');
+            });
+        }
+
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type}`;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        function checkRailwayCompatibility() {
+            fetch('/api/health')
+                .then(response => {
+                    if (!response.ok) {
+                        showNotification('Server connection issue - some features may not work', 'error');
+                    }
+                })
+                .catch(error => {
+                    showNotification('Cannot connect to server. Check your Railway deployment.', 'error');
+                });
+        }
+
+        // Initialize
+        document.querySelectorAll('.player-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                switchPlayer(tab.dataset.player);
+            });
+        });
+
+        document.getElementById('share-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'share-modal') {
+                hideShareModal();
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkRailwayCompatibility();
+            
+            loadWeekInfo().then(() => {
+                loadGames().then(() => {
+                    lockCompletedGames();
+                });
+            });
+            
+            initializeResultsTab();
+        });
+    </script>
+</body>
+</html>

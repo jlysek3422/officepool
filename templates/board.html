@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% set active = 'board' %}
+{% block title %}The Board &middot; Week {{ current_week }}{% endblock %}
+
+{% block content %}
+<h1>Week {{ current_week }}</h1>
+
+{% if not view.scoring_games %}
+  <div class="banner">No games posted for this week yet.</div>
+{% else %}
+<p class="sub">
+  {{ view.game_count }} games &middot; {{ max_points }} points on the table.
+  {% if not view.all_complete %}Not everyone has finished.{% endif %}
+</p>
+
+<div class="lead">
+  {% for name, pts in view.totals|dictsort(by='value', reverse=true) %}
+  <div class="leadrow {% if name == TEAM %}is-team{% endif %}">
+    <div class="leadrow__pos">{{ loop.index }}</div>
+    <div>
+      {% if name == TEAM %}Team{% else %}{{ view.cards[name].name }}{% endif %}
+      {% if name != TEAM %}
+        <div class="rank__sub">{{ view.cards[name].ranked }}/{{ view.game_count }} ranked</div>
+      {% else %}
+        <div class="rank__sub">consensus of all three</div>
+      {% endif %}
+    </div>
+    <div class="leadrow__pts">{{ pts }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Every pick</h2>
+<div class="scroller">
+<table>
+  <thead>
+    <tr>
+      <th>Game</th>
+      {% for p in view.players %}<th class="num">{{ p.display_name }}</th>{% endfor %}
+      <th class="num">Team</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for g in view.scoring_games %}
+    {% set winner = view.winners.get(g.espn_id) %}
+    <tr>
+      <td>
+        <span class="matchup">{{ g.away_abbr }} {% if g.neutral_site %}vs{% else %}@{% endif %} {{ g.home_abbr }}</span>
+        <div class="rank__sub">
+          {% if g.status == 'post' %}
+            {{ g.away_score }}&ndash;{{ g.home_score }}
+            <span class="chip chip--final">{% if winner == TIE %}tie{% else %}{{ winner }}{% endif %}</span>
+            {% if g.winner_override %}<span class="chip chip--over">manual</span>{% endif %}
+          {% elif g.status == 'in' %}
+            {{ g.away_score }}&ndash;{{ g.home_score }} <span class="chip chip--live">live</span>
+          {% else %}
+            {{ g.kickoff|kickoff }}
+          {% endif %}
+        </div>
+      </td>
+      {% for p in view.players %}
+        {% set pick = view.cards[p.slug].picks.get(g.espn_id) %}
+        <td class="num">
+          {% if pick and pick.pick_abbr %}
+            <span class="{% if winner and winner != TIE %}{{ 'cell-hit' if pick.pick_abbr == winner else 'cell-miss' }}{% endif %}">
+              {{ pick.pick_abbr }}{% if pick.confidence %} {{ pick.confidence }}{% endif %}
+            </span>
+          {% else %}<span class="rank__sub">&mdash;</span>{% endif %}
+        </td>
+      {% endfor %}
+      {% set tp = view.team_picks.get(g.espn_id) %}
+      <td class="num cell-team">
+        {% if tp %}
+          <span class="{% if winner and winner != TIE %}{{ 'cell-hit' if tp.pick_abbr == winner else 'cell-miss' }}{% endif %}">
+            {{ tp.pick_abbr }} {{ tp.confidence }}
+          </span>
+        {% else %}<span class="rank__sub">&mdash;</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr class="total">
+      <td>Total</td>
+      {% for p in view.players %}<td class="num">{{ view.totals.get(p.slug, 0) }}</td>{% endfor %}
+      <td class="num">{{ view.totals.get(TEAM, 0) }}</td>
+    </tr>
+  </tfoot>
+</table>
+</div>
+
+{% if not view.all_complete %}
+<div class="banner">
+  The Team pick updates as people finish. It is final once all three cards are in.
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

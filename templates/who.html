@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Who are you?{% endblock %}
+{% block content %}
+<div class="gate">
+  <h1>NFL Pool</h1>
+  <p class="sub">Tap your name. This phone will remember you.</p>
+  <form method="post" action="/who">
+    {% for p in players %}
+    <button class="gate__who" name="who" value="{{ p.slug }}">{{ p.display_name }}</button>
+    {% endfor %}
+  </form>
+</div>
+{% endblock %}

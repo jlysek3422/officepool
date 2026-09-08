@@ -1,0 +1,386 @@
+"""FastAPI application: routes, templates, and the admin gate.
+
+Routes live in this one module deliberately. The app is small, and a single
+well-sectioned file is easier to pick up after a long gap than a package of
+thin router modules -- which matters for something that gets touched a few
+times a season.
+"""
+
+from __future__ import annotations
+
+import hmac
+import logging
+import os
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import Depends, FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import scoring, service, sync
+from app.config import BASE_DIR, get_settings
+from app.db import get_session
+from app.models import Game, Player
+from app.service import PickError
+
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO"),
+    format="%(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+settings = get_settings()
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+# Paths must be derived from __file__: the working directory inside a Vercel
+# function is not the project root.
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+# In production Vercel serves /static from the CDN before the request reaches
+# this function. The mount exists so `uvicorn app.main:app` works locally with
+# identical URLs, no environment branching.
+app.mount(
+    "/static",
+    StaticFiles(directory=str(BASE_DIR / "public" / "static")),
+    name="static",
+)
+
+PLAYER_COOKIE = "pool_player"
+ADMIN_COOKIE = "pool_admin"
+COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+
+
+# ---------------------------------------------------------------------------
+# Template helpers
+# ---------------------------------------------------------------------------
+
+
+def _local(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(ZoneInfo(settings.timezone))
+
+
+def kickoff_label(value: datetime | None) -> str:
+    local = _local(value)
+    if local is None:
+        return ""
+    return local.strftime("%a %-I:%M %p").replace("AM", "am").replace("PM", "pm")
+
+
+def kickoff_day(value: datetime | None) -> str:
+    local = _local(value)
+    return local.strftime("%A, %B %-d") if local else ""
+
+
+def percent(value) -> str:
+    if value is None:
+        return "--"
+    try:
+        return f"{float(value) * 100:.0f}%"
+    except (TypeError, ValueError):
+        return "--"
+
+
+templates.env.filters["kickoff"] = kickoff_label
+templates.env.filters["kickoff_day"] = kickoff_day
+templates.env.filters["percent"] = percent
+templates.env.globals["build_id"] = settings.build_id
+templates.env.globals["TEAM"] = scoring.TEAM_ENTRANT
+templates.env.globals["TIE"] = scoring.TIE
+
+
+def render(request: Request, name: str, context: dict) -> HTMLResponse:
+    return templates.TemplateResponse(request, name, context)
+
+
+# ---------------------------------------------------------------------------
+# Identity
+# ---------------------------------------------------------------------------
+
+
+def current_player(request: Request, session: Session) -> Player | None:
+    slug = request.cookies.get(PLAYER_COOKIE)
+    if not slug:
+        return None
+    return session.scalar(select(Player).where(Player.slug == slug))
+
+
+def is_admin(request: Request) -> bool:
+    if not settings.admin_key:
+        return False
+    token = request.cookies.get(ADMIN_COOKIE, "")
+    return hmac.compare_digest(token, settings.admin_key)
+
+
+def _set_player_cookie(response, slug: str) -> None:
+    response.set_cookie(
+        PLAYER_COOKIE, slug, max_age=COOKIE_MAX_AGE, samesite="lax", httponly=False
+    )
+
+
+# ---------------------------------------------------------------------------
+# Pages
+# ---------------------------------------------------------------------------
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request, me: str | None = None, session: Session = Depends(get_session)):
+    """Landing. `?me=dad` is the texted deep link -- one tap, straight to picks."""
+    if me:
+        known = {p.slug for p in service.get_players(session)}
+        if me in known:
+            response = RedirectResponse("/picks", status_code=303)
+            _set_player_cookie(response, me)
+            return response
+
+    if current_player(request, session) is None:
+        return RedirectResponse("/who", status_code=303)
+    return RedirectResponse("/picks", status_code=303)
+
+
+@app.get("/who", response_class=HTMLResponse)
+def who(request: Request, session: Session = Depends(get_session)):
+    return render(request, "who.html", {"players": service.get_players(session)})
+
+
+@app.post("/who")
+def choose_who(who: str = Form(...)):
+    response = RedirectResponse("/picks", status_code=303)
+    _set_player_cookie(response, who)
+    return response
+
+
+@app.get("/picks", response_class=HTMLResponse)
+def picks_current(request: Request, session: Session = Depends(get_session)):
+    week = sync.current_week(session, settings.season)
+    return RedirectResponse(f"/w/{week}/picks", status_code=303)
+
+
+@app.get("/w/{week}/picks", response_class=HTMLResponse)
+def picks(request: Request, week: int, session: Session = Depends(get_session)):
+    player = current_player(request, session)
+    if player is None:
+        return RedirectResponse("/who", status_code=303)
+
+    view = service.build_week_view(session, settings.season, week)
+    card = view.cards[player.slug]
+
+    # Order the ranking list weakest-first. Anything already ranked keeps its
+    # place; anything new is seeded by the betting odds so the list is never
+    # presented unordered.
+    ranked = sorted(
+        (g for g in view.scoring_games if card.picks.get(g.espn_id, None) and card.picks[g.espn_id].confidence),
+        key=lambda g: card.picks[g.espn_id].confidence,
+    )
+    unranked_ids = [
+        i
+        for i in service.vegas_order(view.scoring_games, card.picks)
+        if card.picks.get(i) and card.picks[i].pick_abbr and card.picks[i].confidence is None
+    ]
+    games_by_id = {g.espn_id: g for g in view.scoring_games}
+    ladder = [games_by_id[i] for i in unranked_ids] + ranked
+
+    return render(
+        request,
+        "picks.html",
+        {
+            "view": view,
+            "player": player,
+            "card": card,
+            "ladder": ladder,
+            "current_week": week,
+            "is_admin": is_admin(request),
+        },
+    )
+
+
+@app.get("/board", response_class=HTMLResponse)
+def board_current(request: Request, session: Session = Depends(get_session)):
+    week = sync.current_week(session, settings.season)
+    return RedirectResponse(f"/w/{week}/board", status_code=303)
+
+
+@app.get("/w/{week}/board", response_class=HTMLResponse)
+def board(request: Request, week: int, session: Session = Depends(get_session)):
+    player = current_player(request, session)
+    view = service.build_week_view(session, settings.season, week)
+    return render(
+        request,
+        "board.html",
+        {
+            "view": view,
+            "player": player,
+            "current_week": week,
+            "is_admin": is_admin(request),
+            "max_points": scoring.max_possible(view.scoring_games),
+        },
+    )
+
+
+@app.get("/standings", response_class=HTMLResponse)
+def standings(request: Request, session: Session = Depends(get_session)):
+    player = current_player(request, session)
+    table = service.season_standings(session, settings.season)
+    names = {p.slug: p.display_name for p in service.get_players(session)}
+    names[scoring.TEAM_ENTRANT] = "Team"
+    week = sync.current_week(session, settings.season)
+    return render(
+        request,
+        "standings.html",
+        {
+            "table": table,
+            "names": names,
+            "player": player,
+            "current_week": week,
+            "is_admin": is_admin(request),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Card writes
+# ---------------------------------------------------------------------------
+
+
+@app.post("/w/{week}/save")
+async def save(request: Request, week: int, session: Session = Depends(get_session)):
+    """Debounced whole-card save. One request per edit burst, not per tap."""
+    player = current_player(request, session)
+    if player is None:
+        return JSONResponse({"ok": False, "error": "Pick your name first."}, status_code=403)
+
+    payload = await request.json()
+    winners = {str(k): str(v) for k, v in (payload.get("winners") or {}).items()}
+    order = [str(i) for i in (payload.get("order") or [])]
+
+    try:
+        result = service.save_card(session, player, settings.season, week, winners, order)
+    except PickError as exc:
+        session.rollback()
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=409)
+
+    view = service.build_week_view(session, settings.season, week)
+    card = view.cards[player.slug]
+    return JSONResponse(
+        {
+            "ok": True,
+            "picked": card.picked,
+            "ranked": card.ranked,
+            "total": view.game_count,
+            "skipped": result["skipped"],
+            "saved_at": sync.utcnow().isoformat(),
+        }
+    )
+
+
+@app.post("/w/{week}/seed")
+def seed(request: Request, week: int, session: Session = Depends(get_session)):
+    player = current_player(request, session)
+    if player is None:
+        return RedirectResponse("/who", status_code=303)
+    try:
+        service.seed_from_vegas(session, player, settings.season, week)
+    except PickError as exc:
+        logger.warning("seed failed: %s", exc)
+    return RedirectResponse(f"/w/{week}/picks", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin(
+    request: Request,
+    k: str | None = None,
+    week: int | None = None,
+    session: Session = Depends(get_session),
+):
+    """Admin surface. `?k=` sets the cookie then redirects to a clean URL so the
+    key does not linger in browser history or a screenshot."""
+    if k and settings.admin_key and hmac.compare_digest(k, settings.admin_key):
+        response = RedirectResponse("/admin", status_code=303)
+        response.set_cookie(
+            ADMIN_COOKIE, k, max_age=COOKIE_MAX_AGE, samesite="lax", httponly=True
+        )
+        return response
+
+    if not is_admin(request):
+        return render(request, "admin_locked.html", {"configured": bool(settings.admin_key)})
+
+    week = week or sync.current_week(session, settings.season)
+    view = service.build_week_view(session, settings.season, week)
+    return render(
+        request,
+        "admin.html",
+        {
+            "view": view,
+            "current_week": week,
+            "player": current_player(request, session),
+            "is_admin": True,
+        },
+    )
+
+
+@app.post("/admin/winner")
+def admin_winner(
+    request: Request,
+    espn_id: str = Form(...),
+    winner: str = Form(...),
+    week: int = Form(...),
+    session: Session = Depends(get_session),
+):
+    if not is_admin(request):
+        return JSONResponse({"ok": False}, status_code=403)
+    try:
+        service.set_override(session, espn_id, None if winner == "clear" else winner)
+    except PickError as exc:
+        logger.warning("override failed: %s", exc)
+    return RedirectResponse(f"/admin?week={week}", status_code=303)
+
+
+@app.post("/admin/sync")
+def admin_sync(
+    request: Request, week: int = Form(...), session: Session = Depends(get_session)
+):
+    if not is_admin(request):
+        return JSONResponse({"ok": False}, status_code=403)
+    sync.sync_week(session, settings.season, week)
+    return RedirectResponse(f"/admin?week={week}", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Ops
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/cron/sync")
+def cron_sync(request: Request, session: Session = Depends(get_session)):
+    """Daily safety net. Vercel sends `Authorization: Bearer $CRON_SECRET`."""
+    if settings.cron_secret:
+        header = request.headers.get("authorization", "")
+        expected = f"Bearer {settings.cron_secret}"
+        if not hmac.compare_digest(header, expected):
+            return JSONResponse({"ok": False}, status_code=401)
+
+    week = sync.current_week(session, settings.season)
+    results = {
+        str(w): sync.sync_week(session, settings.season, w)
+        for w in {max(1, week - 1), week}
+    }
+    return {"ok": True, "week": week, "results": results}
+
+
+@app.get("/api/health")
+def health(session: Session = Depends(get_session)):
+    count = session.scalar(select(Game).limit(1).exists().select())
+    return {"ok": True, "season": settings.season, "has_games": bool(count)}

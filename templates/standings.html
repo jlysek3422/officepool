@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% set active = 'standings' %}
+{% block title %}Standings {{ table.season }}{% endblock %}
+
+{% block content %}
+<h1>{{ table.season }} Season</h1>
+
+{% if not table.weeks %}
+  <p class="sub">Nothing graded yet. Standings appear once a week has results.</p>
+{% else %}
+<p class="sub">Through {{ table.weeks|length }} week{{ '' if table.weeks|length == 1 else 's' }}.</p>
+
+<div class="lead">
+  {% for name, pts in table.totals|dictsort(by='value', reverse=true) %}
+  <div class="leadrow {% if name == TEAM %}is-team{% endif %}">
+    <div class="leadrow__pos">{{ loop.index }}</div>
+    <div>{{ names.get(name, name) }}</div>
+    <div class="leadrow__pts">{{ pts }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Week by week</h2>
+<div class="scroller">
+<table>
+  <thead>
+    <tr>
+      <th>Entrant</th>
+      {% for w in table.weeks %}<th class="num">W{{ w }}</th>{% endfor %}
+      <th class="num">Total</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for name in table.entrants %}
+    <tr>
+      <td class="{% if name == TEAM %}cell-team{% endif %}">{{ names.get(name, name) }}</td>
+      {% for w in table.weeks %}
+        <td class="num">{{ table.per_week[w].get(name, 0) }}</td>
+      {% endfor %}
+      <td class="num"><strong>{{ table.totals.get(name, 0) }}</strong></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<h2>Past weeks</h2>
+<p class="sub">
+  {% for w in table.weeks %}<a href="/w/{{ w }}/board">Week {{ w }}</a>{{ ' · ' if not loop.last }}{% endfor %}
+</p>
+{% endblock %}

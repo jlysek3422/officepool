@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% set active = 'picks' %}
+{% block title %}My Picks &middot; Week {{ current_week }}{% endblock %}
+
+{% block content %}
+{% if not view.scoring_games %}
+  <h1>Week {{ current_week }}</h1>
+  <div class="banner">No games posted for this week yet. Check back once the
+    schedule is up.</div>
+{% else %}
+
+<div x-data="card()" x-init="init()">
+
+  <h1>Week {{ current_week }}</h1>
+  <p class="sub" x-text="headline()"></p>
+
+  {% if view.dropped_games %}
+  <div class="banner">
+    The schedule changed &mdash; {{ view.dropped_games|length }} game(s) came off
+    the board. Your ranking may need another look.
+  </div>
+  {% endif %}
+
+  <div class="steps">
+    <button :class="step === 1 && 'is-on'" @click="step = 1">1 &middot; Pick winners</button>
+    <button :class="step === 2 && 'is-on'" @click="step = 2" :disabled="picked === 0">
+      2 &middot; Rank them
+    </button>
+  </div>
+
+  <!-- ── Step 1: winners ────────────────────────────────────────────── -->
+  <section x-show="step === 1">
+    {% set ns = namespace(day='') %}
+    {% for g in view.scoring_games %}
+      {% set day = g.kickoff|kickoff_day %}
+      {% if day != ns.day %}
+        {% set ns.day = day %}
+        <div class="daybreak">{{ day }}</div>
+      {% endif %}
+      {% set locked = view.is_locked(g) %}
+      <article class="game {% if locked %}is-locked{% endif %}">
+        <div class="game__meta">
+          <span>{{ g.kickoff|kickoff }}</span>
+          {% if g.neutral_site %}<span class="chip">neutral</span>{% endif %}
+          {% if locked %}<span class="lock chip">&#128274; locked</span>{% endif %}
+        </div>
+        <div class="pair">
+          <button class="pickbtn" :class="winners['{{ g.espn_id }}'] === '{{ g.away_abbr }}' && 'is-on'"
+                  @click="choose('{{ g.espn_id }}', '{{ g.away_abbr }}')"
+                  {% if locked %}disabled{% endif %}>
+            <span class="pickbtn__abbr">{{ g.away_abbr }}</span>
+            <span class="pickbtn__name">{{ g.away_name }}</span>
+            <span class="pickbtn__wp">{{ g.wp_away|percent }}</span>
+          </button>
+          <span class="pair__at">{% if g.neutral_site %}vs{% else %}@{% endif %}</span>
+          <button class="pickbtn" :class="winners['{{ g.espn_id }}'] === '{{ g.home_abbr }}' && 'is-on'"
+                  @click="choose('{{ g.espn_id }}', '{{ g.home_abbr }}')"
+                  {% if locked %}disabled{% endif %}>
+            <span class="pickbtn__abbr">{{ g.home_abbr }}</span>
+            <span class="pickbtn__name">{{ g.home_name }}</span>
+            <span class="pickbtn__wp">{{ g.wp_home|percent }}</span>
+          </button>
+        </div>
+      </article>
+    {% endfor %}
+  </section>
+
+  <!-- ── Step 2: ranking ────────────────────────────────────────────── -->
+  <section x-show="step === 2" style="display:none">
+    <p class="sub">Most confident at the top. Drag, or use the arrows.
+      Your top pick is worth <span x-text="topValue()"></span> points.</p>
+
+    <button class="btn btn--wide" @click="seedFromVegas()" style="margin-bottom:14px">
+      Re-order by the betting odds
+    </button>
+
+    <ol class="ranks" x-ref="list">
+      <template x-for="(id, i) in order" :key="id">
+        <li class="rank" :class="justMoved === id && 'is-moved'" :data-id="id">
+          <button class="rank__badge" x-text="confFor(i)"
+                  :aria-label="'Worth ' + confFor(i) + ' points'"></button>
+          <div class="rank__drag">
+            <div class="rank__team" x-text="label(id)"></div>
+            <div class="rank__sub" x-text="sub(id)"></div>
+          </div>
+          <div class="rank__nudge">
+            <button @click="move(i, -1)" :disabled="i === 0" aria-label="More confident">&#9650;</button>
+            <button @click="move(i, 1)" :disabled="i === order.length - 1" aria-label="Less confident">&#9660;</button>
+          </div>
+        </li>
+      </template>
+    </ol>
+
+    <template x-if="lockedList.length">
+      <div>
+        <h2>Already started</h2>
+        <template x-for="l in lockedList" :key="l.id">
+          <div class="rank is-locked">
+            <div class="rank__badge" style="display:flex;align-items:center;justify-content:center"
+                 x-text="l.confidence ?? '--'"></div>
+            <div>
+              <div class="rank__team" x-text="l.label"></div>
+              <div class="rank__sub" x-text="l.sub"></div>
+            </div>
+            <div>&#128274;</div>
+          </div>
+        </template>
+      </div>
+    </template>
+  </section>
+
+  <!-- ── sticky bar ─────────────────────────────────────────────────── -->
+  <div class="actionbar">
+    <div class="actionbar__in">
+      <div class="dots" x-html="dots()"></div>
+      <div class="saved" :class="error && 'is-err'" x-text="error || status"></div>
+    </div>
+  </div>
+</div>
+
+<script id="pool-data" type="application/json">
+{
+  "week": {{ current_week }},
+  "games": [
+    {% for g in view.scoring_games %}
+    {
+      "id": "{{ g.espn_id }}",
+      "away": "{{ g.away_abbr }}", "home": "{{ g.home_abbr }}",
+      "kickoff": "{{ g.kickoff.isoformat() }}",
+      "when": "{{ g.kickoff|kickoff }}",
+      "wpAway": {{ g.wp_away or 0.5 }}, "wpHome": {{ g.wp_home or 0.5 }},
+      "locked": {{ 'true' if view.is_locked(g) else 'false' }}
+    }{{ "," if not loop.last }}
+    {% endfor %}
+  ],
+  "picks": {
+    {% for id, p in card.picks.items() %}
+    "{{ id }}": {"team": "{{ p.pick_abbr }}", "confidence": {{ p.confidence or 'null' }}}{{ "," if not loop.last }}
+    {% endfor %}
+  },
+  "ladder": [{% for g in ladder %}"{{ g.espn_id }}"{{ "," if not loop.last }}{% endfor %}]
+}
+</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/sortable.min.js?v={{ build_id }}"></script>
+<script src="/static/pool.js?v={{ build_id }}"></script>
+<script src="/static/vendor/alpine.min.js?v={{ build_id }}" defer></script>
+{% endblock %}

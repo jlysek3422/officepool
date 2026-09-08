@@ -1,0 +1,6 @@
+legacy/
+tests/
+*.db
+*.log
+.pytest_cache/
+__pycache__/

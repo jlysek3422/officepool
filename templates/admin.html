@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Admin &middot; Week {{ current_week }}{% endblock %}
+
+{% block content %}
+<h1>Admin &middot; Week {{ current_week }}</h1>
+<p class="sub">
+  Winners come from ESPN automatically. Override only when it gets something wrong.
+</p>
+
+<form method="post" action="/admin/sync" style="margin-bottom:16px">
+  <input type="hidden" name="week" value="{{ current_week }}">
+  <button class="btn btn--wide">Re-sync week {{ current_week }} from ESPN</button>
+</form>
+
+<p class="sub">
+  {% for w in range(1, 19) %}<a href="/admin?week={{ w }}">{{ w }}</a>{{ ' · ' if w < 18 }}{% endfor %}
+</p>
+
+{% for g in view.scoring_games %}
+  {% set winner = view.winners.get(g.espn_id) %}
+  <article class="game">
+    <div class="game__meta">
+      <span>{{ g.kickoff|kickoff }}</span>
+      <span class="chip">{{ g.status }}</span>
+      {% if g.winner_override %}<span class="chip chip--over">override</span>
+      {% elif g.espn_winner %}<span class="chip chip--final">auto</span>{% endif %}
+      <span class="lock">
+        {% if g.away_score is not none %}{{ g.away_score }}&ndash;{{ g.home_score }}{% endif %}
+      </span>
+    </div>
+    <div class="matchup" style="margin-bottom:8px">
+      {{ g.away_name }} {% if g.neutral_site %}vs{% else %}@{% endif %} {{ g.home_name }}
+      {% if winner %}&mdash; <strong>{{ winner }}</strong>{% endif %}
+    </div>
+    <form method="post" action="/admin/winner" class="pair">
+      <input type="hidden" name="espn_id" value="{{ g.espn_id }}">
+      <input type="hidden" name="week" value="{{ current_week }}">
+      <button class="pickbtn {% if winner == g.away_abbr %}is-on{% endif %}"
+              name="winner" value="{{ g.away_abbr }}">
+        <span class="pickbtn__abbr">{{ g.away_abbr }}</span></button>
+      <span class="pair__at"></span>
+      <button class="pickbtn {% if winner == g.home_abbr %}is-on{% endif %}"
+              name="winner" value="{{ g.home_abbr }}">
+        <span class="pickbtn__abbr">{{ g.home_abbr }}</span></button>
+    </form>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <form method="post" action="/admin/winner" style="flex:1">
+        <input type="hidden" name="espn_id" value="{{ g.espn_id }}">
+        <input type="hidden" name="week" value="{{ current_week }}">
+        <button class="btn btn--wide" name="winner" value="{{ TIE }}">Tie</button>
+      </form>
+      <form method="post" action="/admin/winner" style="flex:1">
+        <input type="hidden" name="espn_id" value="{{ g.espn_id }}">
+        <input type="hidden" name="week" value="{{ current_week }}">
+        <button class="btn btn--wide" name="winner" value="clear">Clear override</button>
+      </form>
+    </div>
+  </article>
+{% endfor %}
+{% endblock %}
