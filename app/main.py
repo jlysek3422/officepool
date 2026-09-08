@@ -371,6 +371,11 @@ def cron_sync(request: Request, session: Session = Depends(get_session)):
         expected = f"Bearer {settings.cron_secret}"
         if not hmac.compare_digest(header, expected):
             return JSONResponse({"ok": False}, status_code=401)
+    else:
+        # Left open so the cron works before anything is configured. Set
+        # CRON_SECRET in production: without it this endpoint is public, and
+        # anyone can drive ESPN fetches and database writes by hitting it.
+        logger.warning("CRON_SECRET is not set; /api/cron/sync is unauthenticated")
 
     week = sync.current_week(session, settings.season)
     results = {
