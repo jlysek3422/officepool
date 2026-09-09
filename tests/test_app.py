@@ -138,3 +138,42 @@ def test_app_main_loads_as_a_standalone_entrypoint():
     assert result.returncode == 0, (
         f"app/main.py cannot load standalone:\n{result.stderr[-2000:]}"
     )
+
+
+def test_a_malformed_setting_does_not_take_down_the_app():
+    """A typo in one environment variable must not be a total outage.
+
+    SEASON was pasted into production as '2-26'. Settings are read at import
+    time, so the unguarded int() crashed the module before any route existed
+    and every path returned an opaque 500 -- with the cause visible only in the
+    platform's runtime log. Bad values now fall back and are reported.
+    """
+    import subprocess
+    import sys as _sys
+
+    root = Path(__file__).resolve().parent.parent
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    env.update(
+        {
+            "SEASON": "2-26",
+            "TIE_RULE": "nonsense",
+            "DATABASE_URL": "sqlite+pysqlite:///:memory:",
+        }
+    )
+    code = (
+        f"import sys; sys.path.insert(0, {str(root)!r});"
+        "from app.main import app;"
+        "from app.config import get_settings, CONFIG_WARNINGS;"
+        "s = get_settings();"
+        "assert s.season == 2026, s.season;"
+        "assert s.tie_rule == 'no_points', s.tie_rule;"
+        "assert any('SEASON' in w for w in CONFIG_WARNINGS), CONFIG_WARNINGS;"
+        "assert app is not None"
+    )
+    result = subprocess.run(
+        [_sys.executable, "-c", code], cwd=root.parent, env=env,
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, (
+        f"a bad SEASON still breaks startup:\n{result.stderr[-2000:]}"
+    )

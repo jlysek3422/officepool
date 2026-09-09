@@ -36,7 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import scoring, service, sync
-from app.config import BASE_DIR, get_settings
+from app.config import BASE_DIR, CONFIG_WARNINGS, get_settings
 from app.db import get_session
 from app.models import Game, Player
 from app.service import PickError
@@ -468,6 +468,7 @@ def version():
         "region": os.environ.get("VERCEL_REGION", "local"),
         "season": settings.season,
         "has_database_url": bool(os.environ.get("DATABASE_URL")),
+        "config_warnings": CONFIG_WARNINGS,
     }
 
 
