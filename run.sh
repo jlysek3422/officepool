@@ -135,6 +135,46 @@ if [ -z "$URL" ]; then
   exit 1
 fi
 
+# cloudflared prints the URL before the tunnel is usable -- its own banner says
+# "it may take some time to be reachable", and the connection registers about a
+# second later, with Cloudflare's edge taking longer still. Printing the link at
+# that point hands out an address that answers "error 1033" until it catches up.
+# So wait for registration, then poll the real URL until it actually serves.
+printf "  waiting for the tunnel to register"
+for _ in $(seq 1 30); do
+  grep -q "Registered tunnel connection" "$LOG" 2>/dev/null && break
+  printf "."
+  sleep 1
+done
+echo
+
+if grep -q "Registered tunnel connection" "$LOG" 2>/dev/null; then
+  printf "  waiting for it to answer"
+  READY=0
+  for _ in $(seq 1 45); do
+    if curl -fsS -o /dev/null -m 5 "$URL/api/health" 2>/dev/null; then
+      READY=1
+      break
+    fi
+    printf "."
+    sleep 2
+  done
+  echo
+  if [ "$READY" = "1" ]; then
+    echo "  tunnel is live and answering"
+  else
+    echo "  warning: the tunnel registered but did not answer in 90s." >&2
+    echo "           The link below may need another minute. If it shows" >&2
+    echo "           \"error 1033\", wait and reload rather than restarting -- " >&2
+    echo "           restarting changes the URL again." >&2
+  fi
+else
+  echo "  warning: the tunnel never registered. Log:" >&2
+  tail -10 "$LOG" >&2
+fi
+
+echo "$URL" > .tunnel-url
+
 cat <<EOF
 
   ────────────────────────────────────────────────────────────
@@ -152,7 +192,10 @@ cat <<EOF
   ────────────────────────────────────────────────────────────
 
   Keep this window open and the Mac awake. Ctrl+C stops it.
-  The link changes each restart.
+
+  This URL is new. Any link from an earlier run is now dead and will
+  show "Cloudflare Tunnel error 1033" -- send these, not older ones.
+  The current URL is also saved in .tunnel-url
 
 EOF
 
