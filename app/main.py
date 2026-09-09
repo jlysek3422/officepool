@@ -11,7 +11,8 @@ from __future__ import annotations
 import hmac
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timezone, tzinfo
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -74,12 +75,27 @@ COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 # ---------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=1)
+def _display_zone() -> tzinfo:
+    """The configured display timezone, falling back to UTC.
+
+    A missing IANA database makes ZoneInfo raise, which would take down every
+    page that prints a kickoff time while /api/health stayed green. Times an
+    hour off are recoverable; a dead site an hour before kickoff is not.
+    """
+    try:
+        return ZoneInfo(settings.timezone)
+    except Exception:
+        logger.warning("timezone %r unavailable; showing UTC", settings.timezone)
+        return timezone.utc
+
+
 def _local(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(ZoneInfo(settings.timezone))
+    return value.astimezone(_display_zone())
 
 
 def kickoff_label(value: datetime | None) -> str:
