@@ -26,18 +26,39 @@ if ! grep -q '^DATABASE_URL=postgres' .env; then
   [ "$reply" = "y" ] || exit 1
 fi
 
-if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "error: port $PORT is already in use." >&2
-  echo >&2
-  lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | sed 's/^/       /' >&2
-  echo >&2
-  echo "       Something is already serving there -- probably an earlier run." >&2
-  echo "       Stop it, then try again:" >&2
-  echo >&2
-  echo "         pkill -f 'uvicorn app.main:app'; pkill -f 'cloudflared tunnel'" >&2
-  echo >&2
-  echo "       Or use a different port:  PORT=8091 ./run.sh" >&2
-  exit 1
+port_busy() {
+  lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+}
+
+# A just-killed server can hold the socket for a moment, so give it a beat
+# rather than failing on a race -- running pkill and this script back to back
+# is the normal way to restart.
+if port_busy "$PORT"; then
+  printf "  port %s is busy, waiting for it to free" "$PORT"
+  for _ in $(seq 1 8); do
+    sleep 1
+    printf "."
+    port_busy "$PORT" || break
+  done
+  echo
+fi
+
+# Still busy? Take the next free port instead of stopping. The public tunnel
+# URL is what gets shared, so which local port we land on does not matter.
+if port_busy "$PORT"; then
+  ORIGINAL_PORT="$PORT"
+  for candidate in $(seq $((PORT + 1)) $((PORT + 20))); do
+    if ! port_busy "$candidate"; then
+      PORT="$candidate"
+      break
+    fi
+  done
+  if [ "$PORT" = "$ORIGINAL_PORT" ]; then
+    echo "error: ports $ORIGINAL_PORT-$((ORIGINAL_PORT + 20)) are all in use." >&2
+    exit 1
+  fi
+  echo "  port $ORIGINAL_PORT is still in use; using $PORT instead"
+  echo "  (to clear the old one: pkill -f 'uvicorn app.main:app')"
 fi
 
 cleanup() {
