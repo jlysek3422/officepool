@@ -1,18 +1,28 @@
 #!/usr/bin/env bash
-# Launch the pool locally and expose it on a public HTTPS link.
+# Run the pool locally, for development.
 #
-#   ./run.sh            local + public tunnel link (for texting out)
-#   ./run.sh --local    local only, no tunnel
+#   ./run.sh            local only, on http://127.0.0.1:8090
+#   ./run.sh --tunnel   also open a temporary public link
 #
-# Ctrl+C stops everything. The tunnel URL changes every run, so re-send the
-# link if you restart.
+# THE LIVE POOL IS https://officepool.vercel.app -- permanent, always on, and
+# what Dad and Connor should be using. You do not need this script for that.
+#
+# --tunnel exists only as a fallback if Vercel is ever down. Cloudflare quick
+# tunnels get a random hostname per run, so any link you send dies the moment
+# you restart, and Cloudflare throttles them after a handful in an hour.
+#
+# Ctrl+C stops everything.
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
 PORT="${PORT:-8090}"
-TUNNEL=1
-[ "${1:-}" = "--local" ] && TUNNEL=0
+TUNNEL=0
+case "${1:-}" in
+  --tunnel) TUNNEL=1 ;;
+  --local|"") TUNNEL=0 ;;
+  *) echo "usage: ./run.sh [--local|--tunnel]" >&2; exit 1 ;;
+esac
 
 if [ ! -f .env ]; then
   echo "error: no .env file. DATABASE_URL must point at Supabase." >&2
@@ -99,11 +109,23 @@ fi
 echo "  database: $(curl -fsS -m 10 "http://127.0.0.1:$PORT/api/health")"
 
 if [ "$TUNNEL" = "0" ]; then
-  echo
-  echo "  On this Mac:  http://127.0.0.1:$PORT"
-  echo "  Straight in:  http://127.0.0.1:$PORT/?me=jarrett"
-  echo
-  echo "Ctrl+C to stop."
+  cat <<EOF
+
+  ────────────────────────────────────────────────────────────
+   Local development server
+
+     http://127.0.0.1:$PORT/?me=jarrett
+
+   The live pool everyone else uses is permanent:
+
+     https://officepool.vercel.app
+
+   Both read and write the same Supabase database, so picks made
+   here show up there.
+  ────────────────────────────────────────────────────────────
+
+  Ctrl+C to stop.
+EOF
   wait "$APP_PID"
   exit 0
 fi

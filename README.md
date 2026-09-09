@@ -1,5 +1,12 @@
 # NFL Confidence Pool
 
+**Live at https://officepool.vercel.app** — permanent URL, always on.
+
+    https://officepool.vercel.app/?me=jarrett
+    https://officepool.vercel.app/?me=connor
+    https://officepool.vercel.app/?me=dad
+    https://officepool.vercel.app/admin      (paste the admin key)
+
 A three-person NFL confidence pool: Jarrett, Connor and Dad each pick a winner
 for every game of the week and rank those picks 1..N. A correct pick scores its
 rank. A fourth entrant, **Team**, is derived from the three by consensus and
@@ -60,8 +67,15 @@ python -m scripts.sync_week      # pull the current week from ESPN
 ADMIN_KEY=dev uvicorn app.main:app --reload
 ```
 
+Or just `./run.sh`, which does the same and prints the links.
+
 Then open http://127.0.0.1:8000 — or http://127.0.0.1:8000/?me=dad to skip the
-name picker. Unlock the admin pages once at `/admin?k=dev`.
+name picker. Unlock the admin pages at `/admin` with the key.
+
+`./run.sh --tunnel` opens a temporary public link through Cloudflare. It exists
+only as a fallback if Vercel is down: quick tunnels get a random hostname every
+run, so any link you send dies as soon as you restart, and Cloudflare throttles
+them after a handful in an hour.
 
 ```bash
 python -m pytest tests/          # 26 tests, no network
@@ -93,7 +107,7 @@ suspension may fail once and succeed on a reload.
 | `DATABASE_URL` | local SQLite | Supabase pooler URI in production |
 | `ADMIN_KEY` | *(unset)* | Unlocks `/admin`. Unset means no admin surface. |
 | `CRON_SECRET` | *(unset)* | Verifies Vercel's cron requests |
-| `SEASON` | `2026` | Season year |
+| `SEASON` | `2026` | Season year. A non-numeric value logs a warning in `/api/version` and falls back rather than taking the app down. |
 | `TIE_RULE` | `no_points` | Or `push`, to pay out confidence on a tied game |
 | `HIDE_UNTIL_KICKOFF` | `false` | Hide others' picks until each game starts |
 | `APP_TIMEZONE` | `America/Chicago` | Display timezone |
