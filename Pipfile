@@ -1,9 +1,0 @@
-[[source]]
-url = "https://pypi.org/simple"
-verify_ssl = true
-name = "pypi"
-
-# Vercel selects the function's Python version from this section. Dependencies
-# stay in requirements.txt, which the Python builder installs.
-[requires]
-python_version = "3.12"
