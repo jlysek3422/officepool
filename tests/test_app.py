@@ -60,3 +60,39 @@ def test_every_page_template_is_reachable_from_a_route():
     assert rendered, "no render() calls found; did the helper get renamed?"
     for name in rendered:
         assert (Path("templates") / name).is_file(), name
+
+
+def test_entrypoint_imports_without_path_help():
+    """api/index.py must import with only its own directory on sys.path.
+
+    A serverless runtime loads the handler file directly, putting api/ on
+    sys.path but not the project root. Without the explicit sys.path line in
+    api/index.py, `from app.main import app` raises ModuleNotFoundError and
+    every single route -- even ones touching nothing -- returns
+    FUNCTION_INVOCATION_FAILED.
+
+    Run in a subprocess from an unrelated working directory with PYTHONPATH
+    stripped, so the ambient environment cannot mask the failure the way it
+    masked it during development.
+    """
+    import subprocess
+    import sys as _sys
+
+    root = Path(__file__).resolve().parent.parent
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in {"PYTHONPATH", "DATABASE_URL"}
+    }
+    env["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+
+    result = subprocess.run(
+        [_sys.executable, str(root / "api" / "index.py")],
+        cwd=root.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, (
+        f"entrypoint failed to import:\n{result.stderr[-2000:]}"
+    )
