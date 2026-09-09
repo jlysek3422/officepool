@@ -399,6 +399,25 @@ def cron_sync(request: Request, session: Session = Depends(get_session)):
     return {"ok": True, "week": week, "results": results}
 
 
+@app.get("/api/version")
+def version():
+    """Which commit is actually running, and did the module import.
+
+    Deliberately touches nothing -- no database, no templates, no filesystem.
+    A 200 here alongside a failure elsewhere isolates the problem to a
+    dependency rather than to the app importing at all, and the commit lets you
+    tell a stale deployment from a broken one, which is otherwise invisible
+    from outside the dashboard.
+    """
+    return {
+        "ok": True,
+        "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA", "local")[:12],
+        "region": os.environ.get("VERCEL_REGION", "local"),
+        "season": settings.season,
+        "has_database_url": bool(os.environ.get("DATABASE_URL")),
+    }
+
+
 @app.get("/api/health")
 def health(session: Session = Depends(get_session)):
     count = session.scalar(select(Game).limit(1).exists().select())
