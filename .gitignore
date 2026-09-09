@@ -11,3 +11,9 @@ pool.db
 .DS_Store
 *.log
 .pytest_cache/
+
+# scratch notes — these end up holding connection strings while setting up
+text.txt
+scratch*
+notes.txt
+*.local
