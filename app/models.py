@@ -40,7 +40,9 @@ class Game(Base):
     __tablename__ = "games"
 
     espn_id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    season: Mapped[int] = mapped_column(SmallInteger, index=True)
+    # Indexed jointly below; a standalone season index would be redundant
+    # because Postgres can use the leading column of (season, week).
+    season: Mapped[int] = mapped_column(SmallInteger)
     week: Mapped[int] = mapped_column(SmallInteger)
     kickoff_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

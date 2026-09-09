@@ -18,6 +18,29 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv() -> None:
+    """Load .env into the environment for local development.
+
+    Hand-rolled rather than pulling in python-dotenv: it is a dozen lines and
+    keeps the Vercel bundle smaller. Real environment variables always win, so
+    this is inert in production where Vercel injects them directly.
+    """
+    path = BASE_DIR / ".env"
+    try:
+        raw = path.read_text()
+    except OSError:
+        return
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip("'\"")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def _flag(name: str, default: bool = False) -> bool:
     raw = os.environ.get(name)
     if raw is None:
@@ -52,6 +75,7 @@ def _default_database_url() -> str:
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    _load_dotenv()
     url = os.environ.get("DATABASE_URL", "").strip() or _default_database_url()
     # Supabase hands out 'postgresql://' URLs; point them at psycopg 3.
     if url.startswith("postgresql://"):
