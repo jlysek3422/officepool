@@ -8,6 +8,18 @@ times a season.
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path as _Path
+
+# Make the `app` package importable no matter which file the platform picks as
+# the entrypoint. Vercel detects FastAPI and does its own entrypoint discovery,
+# and app/main.py is one of the conventional locations it looks at -- in which
+# case api/index.py (and its own sys.path fix) is never executed, and every
+# `from app...` import below fails before any route can run.
+_PROJECT_ROOT = _Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
 import hmac
 import logging
 import os

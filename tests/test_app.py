@@ -96,3 +96,45 @@ def test_entrypoint_imports_without_path_help():
     assert result.returncode == 0, (
         f"entrypoint failed to import:\n{result.stderr[-2000:]}"
     )
+
+
+def test_app_main_loads_as_a_standalone_entrypoint():
+    """app/main.py must import even when the project root is not on sys.path.
+
+    Vercel detects FastAPI and performs its own entrypoint discovery, and
+    app/main.py sits in one of the conventional locations it checks. When the
+    platform loads that file directly, api/index.py never runs, so its own
+    sys.path fix and its self-reporting import fallback are bypassed -- which is
+    why a broken import produced an opaque FUNCTION_INVOCATION_FAILED with no
+    traceback anywhere.
+
+    Verified to fail with ModuleNotFoundError when the guard is removed.
+    """
+    import subprocess
+    import sys as _sys
+
+    root = Path(__file__).resolve().parent.parent
+    env = {
+        k: v for k, v in os.environ.items()
+        if k not in {"PYTHONPATH", "DATABASE_URL"}
+    }
+    env["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+
+    # Put only app/ on the path, mimicking a platform that loads the file
+    # directly, and load it under a foreign module name so no package context
+    # can rescue the imports.
+    code = (
+        "import sys, importlib.util;"
+        f"sys.path.insert(0, {str(root / 'app')!r});"
+        f"spec = importlib.util.spec_from_file_location('__entry__', {str(root / 'app' / 'main.py')!r});"
+        "m = importlib.util.module_from_spec(spec);"
+        "spec.loader.exec_module(m);"
+        "assert m.app is not None"
+    )
+    result = subprocess.run(
+        [_sys.executable, "-c", code], cwd=root.parent, env=env,
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, (
+        f"app/main.py cannot load standalone:\n{result.stderr[-2000:]}"
+    )
