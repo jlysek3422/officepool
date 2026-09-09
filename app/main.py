@@ -12,6 +12,7 @@ import hmac
 import logging
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Form, Request
@@ -41,14 +42,27 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 # function is not the project root.
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-# In production Vercel serves /static from the CDN before the request reaches
-# this function. The mount exists so `uvicorn app.main:app` works locally with
-# identical URLs, no environment branching.
-app.mount(
-    "/static",
-    StaticFiles(directory=str(BASE_DIR / "public" / "static")),
-    name="static",
-)
+def mount_static(application: FastAPI, directory: Path) -> bool:
+    """Mount /static, but only if the directory is actually present.
+
+    Vercel serves /static from its CDN at the filesystem step, before the
+    request ever reaches this function, so `public/` is deliberately not in the
+    function bundle. StaticFiles raises RuntimeError at construction when its
+    directory is missing, which would crash the import and 500 every single
+    route -- including /api/health -- with no obvious connection to static
+    files. Guarding the mount keeps the identical URL working under
+    `uvicorn app.main:app` locally without breaking production.
+
+    Returns whether the mount happened.
+    """
+    if not directory.is_dir():
+        logger.info("no static directory at %s; skipping /static mount", directory)
+        return False
+    application.mount("/static", StaticFiles(directory=str(directory)), name="static")
+    return True
+
+
+mount_static(app, BASE_DIR / "public" / "static")
 
 PLAYER_COOKIE = "pool_player"
 ADMIN_COOKIE = "pool_admin"

@@ -1,0 +1,62 @@
+"""Tests for app wiring that only misbehaves in the deployed environment."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+
+from fastapi import FastAPI  # noqa: E402
+
+from app.main import mount_static  # noqa: E402
+
+
+def test_missing_static_directory_does_not_break_the_app(tmp_path):
+    """The whole app must still import when public/ is absent.
+
+    Vercel serves /static from its CDN and deliberately excludes public/ from
+    the function bundle. StaticFiles raises at construction on a missing
+    directory, which crashed the import and returned 500 for every route --
+    including /api/health, giving no hint that static files were involved.
+    """
+    app = FastAPI()
+    assert mount_static(app, tmp_path / "does-not-exist") is False
+    assert not any(getattr(r, "path", "") == "/static" for r in app.routes)
+
+
+def test_static_is_mounted_when_the_directory_exists(tmp_path):
+    static = tmp_path / "static"
+    static.mkdir()
+    app = FastAPI()
+    assert mount_static(app, static) is True
+    assert any(getattr(r, "path", "") == "/static" for r in app.routes)
+
+
+def test_templates_directory_is_bundled():
+    """vercel.json must keep shipping templates/ into the function.
+
+    Jinja2Templates does not complain about a missing directory until render
+    time, so a bundling mistake here shows up as a 500 on every page while
+    /api/health stays green.
+    """
+    import json
+
+    config = json.loads(Path("vercel.json").read_text())
+    include = config["functions"]["api/index.py"]["includeFiles"]
+    assert "templates" in include
+
+    templates = Path("templates")
+    assert (templates / "base.html").is_file()
+    for name in ("who", "picks", "board", "standings", "admin", "admin_locked"):
+        assert (templates / f"{name}.html").is_file(), name
+
+
+def test_every_page_template_is_reachable_from_a_route():
+    """Guard against a route referencing a template that is not there."""
+    import re
+
+    rendered = set(re.findall(r'render\(\s*request,\s*"([^"]+)"', Path("app/main.py").read_text()))
+    assert rendered, "no render() calls found; did the helper get renamed?"
+    for name in rendered:
+        assert (Path("templates") / name).is_file(), name
