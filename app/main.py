@@ -345,7 +345,11 @@ def admin(
         return response
 
     if not is_admin(request):
-        return render(request, "admin_locked.html", {"configured": bool(settings.admin_key)})
+        return render(
+            request,
+            "admin_locked.html",
+            {"configured": bool(settings.admin_key), "failed": False},
+        )
 
     week = week or sync.current_week(session, settings.season)
     view = service.build_week_view(session, settings.season, week)
@@ -358,6 +362,27 @@ def admin(
             "player": current_player(request, session),
             "is_admin": True,
         },
+    )
+
+
+@app.post("/admin/login")
+def admin_login(request: Request, key: str = Form(...)):
+    """Unlock the admin pages from a form.
+
+    A key in the query string ends up in browser history and is easy to mangle
+    when copied out of a terminal, so a form post is the primary route in.
+    """
+    if settings.admin_key and hmac.compare_digest(key.strip(), settings.admin_key):
+        response = RedirectResponse("/admin", status_code=303)
+        response.set_cookie(
+            ADMIN_COOKIE, settings.admin_key, max_age=COOKIE_MAX_AGE,
+            samesite="lax", httponly=True,
+        )
+        return response
+    return render(
+        request,
+        "admin_locked.html",
+        {"configured": bool(settings.admin_key), "failed": True},
     )
 
 

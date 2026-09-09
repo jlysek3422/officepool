@@ -144,8 +144,9 @@ cat <<EOF
      Connor   $URL/?me=connor
      You      $URL/?me=jarrett
 
-   Admin (enter winners):
-     $URL/admin?k=$(grep '^ADMIN_KEY=' .env | cut -d= -f2-)
+   Admin (enter winners) -- paste the key on that page:
+     $URL/admin
+     key: $(grep '^ADMIN_KEY=' .env | cut -d= -f2-)
 
    On this Mac: http://127.0.0.1:$PORT
   ────────────────────────────────────────────────────────────

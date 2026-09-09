@@ -1,13 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Admin{% endblock %}
 {% block content %}
-<h1>Admin</h1>
-{% if configured %}
-<p class="sub">Add <code>?k=&lt;your admin key&gt;</code> to this URL to unlock.</p>
-{% else %}
-<div class="banner banner--bad">
-  <strong>ADMIN_KEY is not set.</strong> Set it in the environment to enable the
-  admin surface.
+<div class="gate">
+  <h1>Admin</h1>
+  {% if configured %}
+    <p class="sub">Paste the admin key to enter winners and re-sync games.</p>
+    {% if failed %}
+      <div class="banner banner--bad">That key was not right.</div>
+    {% endif %}
+    <form method="post" action="/admin/login">
+      <input type="password" name="key" autocomplete="current-password"
+             placeholder="Admin key" required
+             style="width:100%;min-height:52px;padding:12px 14px;border-radius:10px;
+                    border:1px solid var(--line);background:var(--surface-2);
+                    color:var(--fg);margin-bottom:12px">
+      <button class="btn btn--primary btn--wide">Unlock</button>
+    </form>
+  {% else %}
+    <div class="banner banner--bad">
+      <strong>ADMIN_KEY is not set.</strong> Add it to the environment to enable
+      the admin pages.
+    </div>
+  {% endif %}
 </div>
-{% endif %}
 {% endblock %}
