@@ -26,6 +26,20 @@ if ! grep -q '^DATABASE_URL=postgres' .env; then
   [ "$reply" = "y" ] || exit 1
 fi
 
+if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "error: port $PORT is already in use." >&2
+  echo >&2
+  lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | sed 's/^/       /' >&2
+  echo >&2
+  echo "       Something is already serving there -- probably an earlier run." >&2
+  echo "       Stop it, then try again:" >&2
+  echo >&2
+  echo "         pkill -f 'uvicorn app.main:app'; pkill -f 'cloudflared tunnel'" >&2
+  echo >&2
+  echo "       Or use a different port:  PORT=8091 ./run.sh" >&2
+  exit 1
+fi
+
 cleanup() {
   # Clear the trap first so this cannot re-enter via EXIT after INT.
   trap - EXIT INT TERM
@@ -48,6 +62,10 @@ python3 -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT" --log-level warn
 APP_PID=$!
 
 for _ in $(seq 1 25); do
+  if ! kill -0 "$APP_PID" 2>/dev/null; then
+    echo "error: the app exited during startup. Output above should say why." >&2
+    exit 1
+  fi
   if curl -fsS -m 2 "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
     break
   fi
@@ -80,9 +98,13 @@ echo "opening the public tunnel..."
 cloudflared tunnel --url "http://127.0.0.1:$PORT" >"$LOG" 2>&1 &
 TUNNEL_PID=$!
 
+# The `|| true` is required. Under `set -e` with pipefail, grep finding
+# nothing makes the pipeline return 1, the assignment inherits that status, and
+# the script exits -- which it always did on the first poll, before the tunnel
+# had printed its URL.
 URL=""
 for _ in $(seq 1 40); do
-  URL="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG" 2>/dev/null | head -1)"
+  URL="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG" 2>/dev/null | head -1 || true)"
   [ -n "$URL" ] && break
   sleep 1
 done
