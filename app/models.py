@@ -16,6 +16,7 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
+    Text,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -154,3 +155,19 @@ class SyncState(Base):
     status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     consecutive_errors: Mapped[int] = mapped_column(SmallInteger, default=0)
     detail: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+
+class OptimizerState(Base):
+    """JSON documents behind the Optimal and Inputs tabs, one per key.
+
+    See app.optimal for the keys. A document store rather than columns because
+    the contents are a handful of optional overrides nobody ever queries by.
+    """
+
+    __tablename__ = "optimizer_state"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

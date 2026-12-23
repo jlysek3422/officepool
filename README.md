@@ -41,9 +41,47 @@ raw strength. All games are then re-ranked by that margin, weakest first, and
 assigned 1..N. Equal margins break toward the later kickoff, which lands it
 *lower* on the ladder.
 
+## The 73-person pool: Optimal and Inputs tabs
+
+The family also enters one card in a larger pool that pays the top four of the
+season ($300/$200/$100/$50) and $50 for each week. **Optimal** shows the card
+worth the most prize money there; **Inputs** is where any number behind it can
+be overridden.
+
+*Objective.* Maximize expected payout, not expected points:
+`E[weekly prize + season prize]`, with tied places splitting the money.
+
+*Field.* Each opponent takes the away team with probability equal to the public
+pick share, then ranks their picks by a per-side conviction plus unit normal
+noise. The convictions are solved for so that simulated cards reproduce the
+public's average confidence points. There is no other knob. Replaying weeks
+1-15 of 2026 with real results, this put 22nd of 73 at about 1,238 and first at
+about 1,302, against 1,231 and 1,282 in the actual standings.
+
+*Season.* Remaining weeks reuse this week's slate as a stand-in. We are assumed
+to play favorites while in the money and a bolder card while out of it, with the
+degree of boldness itself chosen by simulation.
+
+*Search.* Hill climbing over pick flips and point swaps from five starting
+cards, on common random numbers. Reported figures come from separate
+simulations. How far behind we are needs no special rule: it is in the
+standings, so the card gets bolder or safer on its own.
+
+Win probabilities are the de-vigged moneylines. Public picks come from Yahoo's
+confidence pick'em distribution, falling back to ESPN's (percentages only), then
+to an estimate from the odds. Both are kept from before kickoff, because ESPN
+drops the odds once a game starts.
+
+**Each week:** paste the Overall Standings on Inputs, open Optimal shortly
+before the deadline (public picks and odds move), enter the card, then tap
+"We entered this card".
+
+The solver is `public/static/optimizer.js`. It runs in the browser, in a worker,
+and takes 5-10 seconds on a laptop.
+
 ## Data
 
-One source, no API keys: ESPN's public scoreboard endpoint supplies the
+For the three-person pool, one source and no API keys: ESPN's public scoreboard endpoint supplies the
 schedule, kickoff times, live status, final scores, **and** DraftKings
 moneylines, which are de-vigged into the win probabilities shown next to each
 team. The previous version used a paid Odds API on top of this; it is gone.
@@ -78,7 +116,7 @@ run, so any link you send dies as soon as you restart, and Cloudflare throttles
 them after a handful in an hour.
 
 ```bash
-python -m pytest tests/          # 26 tests, no network
+python -m pytest tests/          # no network; optimizer tests need node
 python -m app.espn 2026 1        # print a week straight from ESPN
 ```
 
@@ -120,9 +158,11 @@ app/espn.py      ESPN client + de-vig math
 app/scoring.py   pure scoring and team consensus -- no I/O
 app/sync.py      staleness policy, ESPN reconcile
 app/service.py   week assembly, pick writes, standings
+app/optimal.py   inputs for the 73-person pool optimizer
+app/public_picks.py  public pick % and average confidence
 app/main.py      FastAPI routes
 templates/       Jinja2
-public/static/   one stylesheet, one script, vendored Alpine + Sortable
+public/static/   stylesheet, page scripts, optimizer.js, vendored Alpine + Sortable
 legacy/          the previous Flask version, kept for reference
 ```
 

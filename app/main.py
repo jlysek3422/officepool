@@ -35,10 +35,11 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import scoring, service, sync
+from app import optimal, scoring, service, sync
 from app.config import BASE_DIR, CONFIG_WARNINGS, get_settings
 from app.db import get_session
 from app.models import Game, Player
+from app.optimal import InputError
 from app.service import PickError
 
 logging.basicConfig(
@@ -288,6 +289,70 @@ def standings(request: Request, session: Session = Depends(get_session)):
 
 
 # ---------------------------------------------------------------------------
+# The 73-person pool: optimal card and its inputs
+# ---------------------------------------------------------------------------
+
+
+def _optimal_page(request: Request, session: Session, week: int, template: str):
+    if not 1 <= week <= optimal.LAST_WEEK:
+        return RedirectResponse("/optimal", status_code=303)
+    return render(
+        request,
+        template,
+        {
+            "data": optimal.build(session, settings.season, week),
+            "player": current_player(request, session),
+            "current_week": week,
+            "last_week": optimal.LAST_WEEK,
+        },
+    )
+
+
+@app.get("/optimal")
+def optimal_current(session: Session = Depends(get_session)):
+    week = sync.current_week(session, settings.season)
+    return RedirectResponse(f"/w/{week}/optimal", status_code=303)
+
+
+@app.get("/w/{week}/optimal", response_class=HTMLResponse)
+def optimal_page(request: Request, week: int, session: Session = Depends(get_session)):
+    return _optimal_page(request, session, week, "optimal.html")
+
+
+@app.get("/w/{week}/inputs", response_class=HTMLResponse)
+def inputs_page(request: Request, week: int, session: Session = Depends(get_session)):
+    return _optimal_page(request, session, week, "inputs.html")
+
+
+async def _optimizer_write(request: Request, session: Session, action):
+    if current_player(request, session) is None:
+        return JSONResponse({"ok": False, "error": "Pick your name first."}, status_code=403)
+    try:
+        action(await request.json())
+    except (InputError, ValueError) as exc:
+        session.rollback()
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    return JSONResponse({"ok": True})
+
+
+@app.post("/w/{week}/inputs")
+async def save_inputs(request: Request, week: int, session: Session = Depends(get_session)):
+    return await _optimizer_write(
+        request, session,
+        lambda body: optimal.save_inputs(session, settings.season, week, body),
+    )
+
+
+@app.post("/w/{week}/submitted")
+async def save_submitted(request: Request, week: int, session: Session = Depends(get_session)):
+    """Record the card we actually entered, so played games keep their points."""
+    return await _optimizer_write(
+        request, session,
+        lambda body: optimal.save_submitted(session, settings.season, week, body),
+    )
+
+
+# ---------------------------------------------------------------------------
 # Card writes
 # ---------------------------------------------------------------------------
 
@@ -449,6 +514,12 @@ def cron_sync(request: Request, session: Session = Depends(get_session)):
         str(w): sync.sync_week(session, settings.season, w)
         for w in {max(1, week - 1), week}
     }
+    # Odds vanish from ESPN once a game starts, so keep a copy from before.
+    try:
+        with session.begin_nested():
+            optimal.refresh_market(session, settings.season, week, force=True)
+    except Exception:
+        logger.exception("public pick refresh failed")
     return {"ok": True, "week": week, "results": results}
 
 

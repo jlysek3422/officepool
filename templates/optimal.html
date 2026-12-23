@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set active = 'optimal' %}
+{% block title %}Optimal card &middot; Week {{ current_week }}{% endblock %}
+
+{% block content %}
+<h1>Optimal card &middot; Week {{ current_week }}</h1>
+<p class="sub">
+  The card worth the most prize money in the {{ data.pool.pool_size }}-person pool.
+  {% if current_week > 1 %}<a href="/w/{{ current_week - 1 }}/optimal">&larr; {{ current_week - 1 }}</a>{% endif %}
+  {% if current_week < last_week %}&nbsp;<a href="/w/{{ current_week + 1 }}/optimal">{{ current_week + 1 }} &rarr;</a>{% endif %}
+</p>
+
+<div id="notes"></div>
+<div id="progress" class="opt-progress" hidden>
+  <div>Playing out the rest of the season&hellip;</div>
+  <progress id="bar" max="1" value="0"></progress>
+</div>
+<div id="result" hidden>
+  <div id="tiles" class="opt-tiles"></div>
+  <p id="strategy" class="sub"></p>
+  <div class="scroller">
+    <table class="opt-table">
+      <thead><tr>
+        <th class="num">Pts</th><th>Pick</th><th class="num">Win</th>
+        <th class="num">Public</th><th class="num">Worth</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="sub" style="margin-top:8px">
+    <b>Public</b> is the share of cards on that team. <b>Worth</b> is the expected prize money
+    lost by taking the other team at the same points; near $0 means it is a coin flip for us.
+  </p>
+  {% if player %}
+  <button id="submit" class="btn btn--primary btn--wide">We entered this card</button>
+  <p class="sub" id="submit-note" style="margin-top:8px">
+    Tap once it is entered in the pool. Played games then keep these points when the rest is re-solved.
+    If you entered something different, set those games on <a href="/w/{{ current_week }}/inputs">Inputs</a>.
+  </p>
+  {% endif %}
+</div>
+
+<details class="opt-how">
+  <summary>How this is worked out</summary>
+  <p>Win chances come from the betting odds with the bookmaker's cut removed. Every opponent gets a
+     simulated card drawn from the public pick % and average points. We then play the week, the
+     remaining weeks and the final standings tens of thousands of times.</p>
+  <p>A card's value is its average payout: the weekly prize plus the season prizes. The search changes
+     picks and points until nothing improves it, and the numbers shown come from a fresh set of
+     simulations the search never saw.</p>
+  <p>Going against the public only pays when the points we give up are worth less than the ground we
+     gain on people above us. That depends on the standings, so the card gets bolder when we trail
+     and safer when we lead.</p>
+</details>
+<script type="application/json" id="opt-data">{{ data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script>window.OPTIMIZER_URL = '/static/optimizer.js?v={{ build_id }}';</script>
+<script src="/static/optimal.js?v={{ build_id }}"></script>
+{% endblock %}

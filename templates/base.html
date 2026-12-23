@@ -33,6 +33,10 @@
       <span class="nav__icon">&#9707;</span>The Board</a>
     <a href="/standings" class="{% if active == 'standings' %}is-on{% endif %}">
       <span class="nav__icon">&#9733;</span>Standings</a>
+    <a href="/w/{{ current_week }}/optimal" class="{% if active == 'optimal' %}is-on{% endif %}">
+      <span class="nav__icon">&#9678;</span>Optimal</a>
+    <a href="/w/{{ current_week }}/inputs" class="{% if active == 'inputs' %}is-on{% endif %}">
+      <span class="nav__icon">&#9881;&#xFE0E;</span>Inputs</a>
   </div>
 </nav>
 {% endif %}

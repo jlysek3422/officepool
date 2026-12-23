@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% set active = 'inputs' %}
+{% block title %}Inputs &middot; Week {{ current_week }}{% endblock %}
+
+{% macro field(name, side, auto, value, places, label, scale=1) %}
+<input type="text" inputmode="decimal" data-field="{{ name }}" data-side="{{ side }}" aria-label="{{ label }}"
+       placeholder="{{ ('%.' ~ places ~ 'f') % (auto * scale) }}"
+       value="{{ ('%g' % (value * scale)|round(2)) if value is not none and value is defined else '' }}">
+{% endmacro %}
+
+{% block content %}
+<h1>Inputs &middot; Week {{ current_week }}</h1>
+<p class="sub">
+  Grey numbers are automatic. Type over one to change it, or clear it to go back.
+  {% if data.source %}Public picks: {{ data.source }} pick'em.{% else %}No public picks available yet, so they are estimated from the odds.{% endif %}
+</p>
+
+<form id="inputs">
+<h2>Standings</h2>
+<div id="stale-note">
+{% if data.pool.as_of is none %}
+<div class="banner banner--bad">No standings entered yet. Paste them below.</div>
+{% elif data.pool.as_of != current_week %}
+<div class="banner">These are the standings entering week {{ data.pool.as_of }}. Paste the current ones below.</div>
+{% endif %}
+</div>
+<div class="opt-fields">
+  <label>Our score <input type="text" inputmode="numeric" id="our_score" value="{{ data.pool.our_score }}"></label>
+  <label>People in pool <input type="text" inputmode="numeric" id="pool_size" value="{{ data.pool.pool_size }}"></label>
+  <label>Season prizes <input type="text" id="season_prizes" value="{{ data.pool.season_prizes|join(', ') }}"></label>
+  <label>Weekly prize <input type="text" inputmode="decimal" id="weekly_prize" value="{{ '%g' % data.pool.weekly_prize }}"></label>
+</div>
+<label class="opt-block">Everyone else's overall score, before this week's games
+  <textarea id="standings" rows="5" spellcheck="false">{{ data.pool.standings|join('\n') }}</textarea>
+</label>
+<p class="sub">
+  Copy the whole Overall Standings table and paste it here; only the scores are kept, and the KFL row
+  fills in our score. Missing places are estimated. <span id="count"></span>
+</p>
+
+<h2>Games</h2>
+{% for g in data.games %}
+<article class="game" data-id="{{ g.id }}">
+  <div class="game__meta">
+    <span>{{ g.away }} @ {{ g.home }}</span>
+    {% if g.started %}<span class="chip">started</span>{% endif %}
+    {% if not g.has_odds %}<span class="chip chip--over">no odds</span>{% endif %}
+    {% if not g.has_public %}<span class="chip chip--over">estimated public</span>{% endif %}
+  </div>
+  {% set o = g.override %}
+  <div class="opt-grid">
+    <span></span><span>Win %</span><span>Public %</span><span>Avg pts</span>
+    <b>{{ g.away }}</b>
+    {{ field('win', 'away', g.auto.win, o.win, 0, g.away ~ ' win percent', 100) }}
+    {{ field('public', 'away', g.auto.public, o.public, 0, g.away ~ ' public percent', 100) }}
+    {{ field('pts', 'away', g.auto.pts_away, o.pts_away, 1, g.away ~ ' average points') }}
+    <b>{{ g.home }}</b>
+    {{ field('win', 'home', 1 - g.auto.win, (1 - o.win) if o.win is defined else none, 0, g.home ~ ' win percent', 100) }}
+    {{ field('public', 'home', 1 - g.auto.public, (1 - o.public) if o.public is defined else none, 0, g.home ~ ' public percent', 100) }}
+    {{ field('pts', 'home', g.auto.pts_home, o.pts_home, 1, g.home ~ ' average points') }}
+  </div>
+  <div class="opt-lock">
+    <span>Force our pick</span>
+    <select data-lock="side" aria-label="Force our pick, {{ g.away }} at {{ g.home }}">
+      <option value="">No</option>
+      <option value="away" {% if o.side == 'away' %}selected{% endif %}>{{ g.away }}</option>
+      <option value="home" {% if o.side == 'home' %}selected{% endif %}>{{ g.home }}</option>
+    </select>
+    <input type="text" inputmode="numeric" data-lock="pts" placeholder="any pts" aria-label="Forced points, {{ g.away }} at {{ g.home }}" value="{{ o.pts or '' }}">
+  </div>
+</article>
+{% endfor %}
+
+<div id="save-error" class="banner banner--bad" role="alert" hidden></div>
+{% if player %}
+<button class="btn btn--primary btn--wide">Save and re-solve</button>
+<button type="button" id="reset" class="btn btn--wide" style="margin-top:8px">Clear all game changes</button>
+{% else %}
+<p class="sub"><a href="/who">Pick your name</a> to change these.</p>
+{% endif %}
+</form>
+<script type="application/json" id="opt-data">{{ data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/inputs.js?v={{ build_id }}"></script>
+{% endblock %}
