@@ -1,11 +1,11 @@
 # NFL Confidence Pool
 
-**Live at https://officepool.vercel.app** — permanent URL, always on.
+**Live at https://officepool-ruby.vercel.app** — permanent URL, always on.
 
-    https://officepool.vercel.app/?me=jarrett
-    https://officepool.vercel.app/?me=connor
-    https://officepool.vercel.app/?me=dad
-    https://officepool.vercel.app/admin      (paste the admin key)
+    https://officepool-ruby.vercel.app/?me=jarrett
+    https://officepool-ruby.vercel.app/?me=connor
+    https://officepool-ruby.vercel.app/?me=dad
+    https://officepool-ruby.vercel.app/admin      (paste the admin key)
 
 A three-person NFL confidence pool: Jarrett, Connor and Dad each pick a winner
 for every game of the week and rank those picks 1..N. A correct pick scores its
@@ -43,7 +43,7 @@ assigned 1..N. Equal margins break toward the later kickoff, which lands it
 
 ## The 73-person pool: Optimal and Inputs tabs
 
-Jarrett (KFL there) also enters one card in a larger pool that pays the top four of the
+We also follow one card (KFL, Dad's entry) in a larger pool that pays the top four of the
 season ($300/$200/$100/$50) and $50 for each week. **Optimal** shows the card
 worth the most prize money there; **Inputs** is where any number behind it can
 be overridden.
