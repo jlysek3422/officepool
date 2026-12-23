@@ -304,6 +304,7 @@ def _optimal_page(request: Request, session: Session, week: int, template: str):
             "player": current_player(request, session),
             "current_week": week,
             "last_week": optimal.LAST_WEEK,
+            "entrant": optimal.ENTRANT,
         },
     )
 
@@ -343,12 +344,18 @@ async def save_inputs(request: Request, week: int, session: Session = Depends(ge
     )
 
 
-@app.post("/w/{week}/submitted")
-async def save_submitted(request: Request, week: int, session: Session = Depends(get_session)):
-    """Record the card we actually entered, so played games keep their points."""
+@app.post("/w/{week}/entry")
+async def save_entry(request: Request, week: int, session: Session = Depends(get_session)):
+    """Save the optimal card as the entrant's own picks. Theirs alone to change."""
+    player = current_player(request, session)
+    if player is None or player.slug != optimal.ENTRANT:
+        return JSONResponse(
+            {"ok": False, "error": "Only the person whose entry it is can save it."},
+            status_code=403,
+        )
     return await _optimizer_write(
         request, session,
-        lambda body: optimal.save_submitted(session, settings.season, week, body),
+        lambda body: optimal.save_entry(session, settings.season, week, body),
     )
 
 
@@ -514,7 +521,7 @@ def cron_sync(request: Request, session: Session = Depends(get_session)):
         str(w): sync.sync_week(session, settings.season, w)
         for w in {max(1, week - 1), week}
     }
-    # Odds vanish from ESPN once a game starts, so keep a copy from before.
+    # Started games keep their last pre-kickoff numbers, so make sure some exist.
     try:
         with session.begin_nested():
             optimal.refresh_market(session, settings.season, week, force=True)

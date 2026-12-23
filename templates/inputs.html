@@ -12,6 +12,7 @@
 <h1>Inputs &middot; Week {{ current_week }}</h1>
 <p class="sub">
   Grey numbers are automatic. Type over one to change it, or clear it to go back.
+  Win %: Kalshi.
   {% if data.source %}Public picks: {{ data.source }} pick'em.{% else %}No public picks available yet, so they are estimated from the odds.{% endif %}
 </p>
 
@@ -44,7 +45,8 @@
   <div class="game__meta">
     <span>{{ g.away }} @ {{ g.home }}</span>
     {% if g.started %}<span class="chip">started</span>{% endif %}
-    {% if not g.has_odds %}<span class="chip chip--over">no odds</span>{% endif %}
+    {% if not g.has_odds %}<span class="chip chip--over">no odds</span>
+    {% elif g.win_source != 'Kalshi' %}<span class="chip chip--over">{{ g.win_source }} odds</span>{% endif %}
     {% if not g.has_public %}<span class="chip chip--over">estimated public</span>{% endif %}
   </div>
   {% set o = g.override %}

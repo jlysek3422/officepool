@@ -31,18 +31,18 @@
     <b>Public</b> is the share of cards on that team. <b>Worth</b> is the expected prize money
     lost by taking the other team at the same points; near $0 means it is a coin flip for us.
   </p>
-  {% if player %}
-  <button id="submit" class="btn btn--primary btn--wide">We entered this card</button>
+  {% if player and player.slug == entrant %}
+  <button id="submit" class="btn btn--primary btn--wide">Save as my picks</button>
   <p class="sub" id="submit-note" style="margin-top:8px">
-    Tap once it is entered in the pool. Played games then keep these points when the rest is re-solved.
-    If you entered something different, set those games on <a href="/w/{{ current_week }}/inputs">Inputs</a>.
+    Replaces your picks in this app for games that have not started. You still have to enter them in
+    the pool. Each pick locks at kickoff, and the rest is re-solved around it.
   </p>
   {% endif %}
 </div>
 
 <details class="opt-how">
   <summary>How this is worked out</summary>
-  <p>Win chances come from the betting odds with the bookmaker's cut removed. Every opponent gets a
+  <p>Win chances are Kalshi's prices, midway between bid and ask. Every opponent gets a
      simulated card drawn from the public pick % and average points. We then play the week, the
      remaining weeks and the final standings tens of thousands of times.</p>
   <p>A card's value is its average payout: the weekly prize plus the season prizes. The search changes

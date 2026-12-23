@@ -1,18 +1,17 @@
 """Inputs for the pool optimizer (the Optimal and Inputs tabs).
 
 This is about the *big* pool -- 73 people, paid places plus a weekly prize --
-in which the family enters one card. It is separate from the three-person pool
-the rest of the app runs.
+in which Jarrett enters one card. The card is Jarrett's ordinary picks in this
+app; everything else about the big pool is separate from the three-person one.
 
 The optimization itself is public/static/optimizer.js and runs in the browser,
 which keeps numpy out of the serverless bundle and lets an edited input be
 re-solved without a round trip. This module only gathers what it needs:
 win probabilities, public picks, standings, and what we already submitted.
 
-Documents in optimizer_state, all keyed by season and week:
-  market:   last pre-kickoff odds and public picks per game (automatic)
-  inputs:   per-game overrides, standings and prizes (typed in by us)
-  submitted: the card we actually entered
+Documents in optimizer_state, keyed by season and week:
+  market: last pre-kickoff win probability and public picks per game (automatic)
+  inputs: per-game overrides, standings and prizes (typed in by us)
 """
 
 from __future__ import annotations
@@ -20,17 +19,20 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import public_picks, scoring, sync
-from app.models import Game, OptimizerState
+from app import kalshi, public_picks, scoring, sync
+from app.models import Game, OptimizerState, Pick, Player
 
 logger = logging.getLogger(__name__)
 
 LAST_WEEK = 18
+ENTRANT = "jarrett"  # whose picks are the entry in the 73-person pool
+PRICE_TTL = timedelta(minutes=5)
 MARKET_TTL = timedelta(hours=1)
 MARKET_RETRY = timedelta(minutes=10)
 
@@ -106,6 +108,16 @@ def _store(session: Session, kind: str, season: int, week: int, value: dict) -> 
 # ---------------------------------------------------------------------------
 
 
+def _eastern():
+    """The NFL's calendar. UTC would put every night game on the next day; if
+    the timezone data is missing, being a day out is within kalshi.find's
+    tolerance."""
+    try:
+        return ZoneInfo("America/New_York")
+    except Exception:
+        return timezone.utc
+
+
 def _logit(p: float) -> float:
     p = min(0.99, max(0.01, p))
     return math.log(p / (1 - p))
@@ -123,10 +135,11 @@ def _estimated_points(p: float, n: int) -> float:
 def refresh_market(
     session: Session, season: int, week: int, force: bool = False
 ) -> dict:
-    """Update the stored odds and public picks for games not yet started.
+    """Update stored win probabilities and public picks for games not started.
 
-    ESPN drops the odds when a game kicks off, and the public's final numbers
-    are the ones that matter, so a started game keeps its last values.
+    Kalshi's price is the win probability. The sportsbook odds are used only for
+    a game Kalshi has never priced; a brief Kalshi outage keeps its last price.
+    A started game keeps its pre-kickoff values.
     """
     _ensure_table(session)
     market = _load(session, "market", season, week)
@@ -138,9 +151,19 @@ def refresh_market(
 
     saved = market.setdefault("games", {})
     before = json.dumps(market, sort_keys=True)
+    priced = market.get("priced_at")
+    if force or not priced or now - datetime.fromisoformat(priced) > PRICE_TTL:
+        prices = kalshi.fetch()
+        market["priced_at"] = now.isoformat()
+        for game in upcoming:
+            day = game.kickoff.astimezone(_eastern()).date()
+            price = kalshi.find(prices, day, game.away_abbr, game.home_abbr)
+            if price is not None:
+                saved.setdefault(game.espn_id, {}).update(p=price, p_source="Kalshi")
     for game in upcoming:
-        if game.wp_away is not None:
-            saved.setdefault(game.espn_id, {})["p"] = float(game.wp_away)
+        entry = saved.setdefault(game.espn_id, {})
+        if game.wp_away is not None and entry.get("p_source") != "Kalshi":
+            entry.update(p=float(game.wp_away), p_source="DraftKings")
 
     checked = market.get("checked_at")
     wait = MARKET_TTL if market.get("source") else MARKET_RETRY
@@ -194,6 +217,18 @@ def _settings(session: Session, season: int, week: int) -> dict:
     return dict(DEFAULT_POOL)
 
 
+def _entry(session: Session, season: int, week: int) -> dict[str, Pick]:
+    """The entrant's saved picks this week, by game."""
+    return {
+        p.espn_id: p
+        for p in session.scalars(
+            select(Pick).join(Player).where(
+                Player.slug == ENTRANT, Pick.season == season, Pick.week == week
+            )
+        )
+    }
+
+
 def build(session: Session, season: int, week: int) -> dict:
     """Everything the two tabs need, as one JSON-ready dict."""
     games: list[Game] = [
@@ -201,7 +236,7 @@ def build(session: Session, season: int, week: int) -> dict:
     ]
     market = refresh_market(session, season, week)
     inputs = _load(session, "inputs", season, week)
-    submitted = _load(session, "submitted", season, week).get("card") or {}
+    entry = _entry(session, season, week)
     overrides = inputs.get("games") or {}
     pool = _settings(session, season, week)
     standing = _standings(session, season, week, inputs.get("pool") or {})
@@ -220,6 +255,7 @@ def build(session: Session, season: int, week: int) -> dict:
             "pts_home": seen.get("pts_home") or _estimated_points(1 - p, n),
         }
         winner = game.winner
+        pick = entry.get(game.espn_id)
         rows.append(
             {
                 "id": game.espn_id,
@@ -234,7 +270,11 @@ def build(session: Session, season: int, week: int) -> dict:
                 "has_public": q is not None,
                 "auto": auto,
                 "override": overrides.get(game.espn_id) or {},
-                "submitted": submitted.get(game.espn_id),
+                "win_source": seen.get("p_source"),
+                "entered": {
+                    "side": "away" if pick.pick_abbr == game.away_abbr else "home",
+                    "pts": pick.confidence,
+                } if pick and pick.confidence else None,
             }
         )
     return {
@@ -359,26 +399,50 @@ def save_inputs(session: Session, season: int, week: int, body: dict) -> None:
     )
 
 
-def save_submitted(session: Session, season: int, week: int, body: dict) -> None:
-    """Store the card we entered. Games already under way keep what was stored:
-    re-saving later in the week must not rewrite a pick that has been played."""
+def save_entry(session: Session, season: int, week: int, body: dict) -> None:
+    """Write a card into the entrant's own picks for the week.
+
+    Games under way are left exactly as they are: the pool locks each pick at
+    kickoff, so rewriting one would record something we did not enter.
+    """
     card = body.get("card") if isinstance(body, dict) else None
     if not isinstance(card, dict) or not card:
         raise InputError("Nothing to save.")
+    player = session.scalar(select(Player).where(Player.slug == ENTRANT))
+    if player is None:
+        raise InputError(f"There is no player called {ENTRANT}.")
     games = _week_ids(session, season, week)
-    _ensure_table(session)
-    old = _load(session, "submitted", season, week).get("card") or {}
-    now, used, stored = sync.utcnow(), set(), {}
+    picks = _entry(session, season, week)
+    now = sync.utcnow()
+    locked = {i for i, g in games.items() if g.is_locked(now)}
+    used = {
+        p.confidence for i, p in picks.items() if i in locked and p.confidence
+    }
+
+    writes = {}
     for espn_id, game in games.items():
-        locked = game.is_locked(now)
-        pick = old.get(espn_id) if locked and espn_id in old else card.get(espn_id)
-        if not pick:
+        if espn_id in locked:
             continue
         label = f"{game.away_abbr} @ {game.home_abbr}"
+        pick = card.get(espn_id) or {}
         entry = _check_pick(pick.get("side"), pick.get("pts"), len(games), used, label)
         if len(entry) != 2:
             raise InputError(f"{label}: needs both a team and points.")
-        stored[espn_id] = entry
-    if not stored:
-        raise InputError("Nothing to save.")
-    _store(session, "submitted", season, week, {"card": stored})
+        writes[espn_id] = entry
+    if not writes:
+        raise InputError("Every game has started, so there is nothing left to change.")
+
+    # Clear the old points first so the reshuffle cannot collide with itself.
+    for espn_id in writes:
+        if espn_id in picks:
+            picks[espn_id].confidence = None
+    session.flush()
+    for espn_id, entry in writes.items():
+        game = games[espn_id]
+        pick = picks.get(espn_id)
+        if pick is None:
+            pick = Pick(player_id=player.id, espn_id=espn_id, season=season, week=week)
+            session.add(pick)
+        pick.pick_abbr = game.away_abbr if entry["side"] == "away" else game.home_abbr
+        pick.confidence = entry["pts"]
+    session.flush()

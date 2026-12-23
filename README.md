@@ -43,7 +43,7 @@ assigned 1..N. Equal margins break toward the later kickoff, which lands it
 
 ## The 73-person pool: Optimal and Inputs tabs
 
-The family also enters one card in a larger pool that pays the top four of the
+Jarrett (KFL there) also enters one card in a larger pool that pays the top four of the
 season ($300/$200/$100/$50) and $50 for each week. **Optimal** shows the card
 worth the most prize money there; **Inputs** is where any number behind it can
 be overridden.
@@ -67,14 +67,15 @@ cards, on common random numbers. Reported figures come from separate
 simulations. How far behind we are needs no special rule: it is in the
 standings, so the card gets bolder or safer on its own.
 
-Win probabilities are the de-vigged moneylines. Public picks come from Yahoo's
+Win probabilities are Kalshi's game-winner prices (bid/ask midpoint), with the
+de-vigged moneylines only where Kalshi has no usable market. Public picks come from Yahoo's
 confidence pick'em distribution, falling back to ESPN's (percentages only), then
-to an estimate from the odds. Both are kept from before kickoff, because ESPN
-drops the odds once a game starts.
+to an estimate from the odds. Both freeze at kickoff.
 
 **Each week:** paste the Overall Standings on Inputs, open Optimal shortly
-before the deadline (public picks and odds move), enter the card, then tap
-"We entered this card".
+before kickoff (public picks and prices move), enter the card in the pool, then tap
+"Save as my picks". Picks lock game by game, so reopen it before each later
+kickoff: played games stay fixed and the rest is re-solved around them.
 
 The solver is `public/static/optimizer.js`. It runs in the browser, in a worker,
 and takes 5-10 seconds on a laptop.
@@ -159,6 +160,7 @@ app/scoring.py   pure scoring and team consensus -- no I/O
 app/sync.py      staleness policy, ESPN reconcile
 app/service.py   week assembly, pick writes, standings
 app/optimal.py   inputs for the 73-person pool optimizer
+app/kalshi.py    Kalshi win probabilities
 app/public_picks.py  public pick % and average confidence
 app/main.py      FastAPI routes
 templates/       Jinja2

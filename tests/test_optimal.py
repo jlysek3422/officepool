@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -16,8 +16,8 @@ os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
-from app import optimal, public_picks  # noqa: E402
-from app.models import Base, Game  # noqa: E402
+from app import kalshi, optimal, public_picks  # noqa: E402
+from app.models import Base, Game, Pick, Player  # noqa: E402
 
 NOW = datetime.now(timezone.utc)
 STATIC = Path(__file__).resolve().parent.parent / "public" / "static"
@@ -45,6 +45,11 @@ def test_yahoo_parser_reads_shares_and_confidence():
     assert sides["PHI"] == public_picks.PublicSide(0.2, 3.9)
     assert sides["LAR"].confidence is None
     assert "MIA" not in sides  # unknown opponent: skip the whole game
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    monkeypatch.setattr(kalshi, "fetch", lambda: [])
 
 
 @pytest.fixture()
@@ -118,18 +123,58 @@ def test_bad_inputs_are_refused(session, games, pool):
         optimal.save_inputs(session, 2026, 17, {"pool": {**POOL, **pool}, "games": games})
 
 
-def test_resaving_the_card_cannot_change_a_started_game(session):
-    card = {f"g{i}": {"side": "away", "pts": i + 1} for i in range(4)}
-    optimal.save_submitted(session, 2026, 17, {"card": card})
-    card["g0"] = {"side": "home", "pts": 4}
-    card["g3"] = {"side": "home", "pts": 1}
-    with pytest.raises(optimal.InputError):  # g0 keeps 1 point, so g3 cannot have it
-        optimal.save_submitted(session, 2026, 17, {"card": card})
+def _picks(session):
+    return {i: (p.pick_abbr, p.confidence) for i, p in optimal._entry(session, 2026, 17).items()}
+
+
+def test_saving_the_card_writes_my_picks_but_not_started_games(session):
+    me = Player(slug="jarrett", display_name="Jarrett")
+    session.add(me)
+    session.flush()
+    session.add_all([
+        Pick(player_id=me.id, espn_id="g0", season=2026, week=17, pick_abbr="A0", confidence=1),
+        Pick(player_id=me.id, espn_id="g1", season=2026, week=17, pick_abbr="A1", confidence=2),
+    ])
+    session.flush()
+    card = {"g0": {"side": "home", "pts": 4}, "g1": {"side": "home", "pts": 3},
+            "g2": {"side": "away", "pts": 2}, "g3": {"side": "home", "pts": 1}}
+    with pytest.raises(optimal.InputError):  # g0 is locked at 1 point
+        optimal.save_entry(session, 2026, 17, {"card": card})
     card["g3"]["pts"] = 4
-    optimal.save_submitted(session, 2026, 17, {"card": card})
-    saved = optimal._load(session, "submitted", 2026, 17)["card"]
-    assert saved["g0"] == {"side": "away", "pts": 1}
-    assert saved["g3"] == {"side": "home", "pts": 4}
+    optimal.save_entry(session, 2026, 17, {"card": card})
+    assert _picks(session) == {
+        "g0": ("A0", 1), "g1": ("H1", 3), "g2": ("A2", 2), "g3": ("H3", 4),
+    }
+
+
+def _market(event, team, bid, ask):
+    return {"event_ticker": event, "ticker": f"{event}-{team}",
+            "yes_bid_dollars": bid, "yes_ask_dollars": ask}
+
+
+def test_kalshi_prices_are_midpoints_matched_by_team_and_date():
+    games = kalshi.parse([
+        _market("KXNFLGAME-26DEC26WASMIN", "WAS", "0.2400", "0.2500"),
+        _market("KXNFLGAME-26DEC26WASMIN", "MIN", "0.7400", "0.7600"),
+        _market("KXNFLGAME-26DEC27NENYJ", "NE", "0.0100", "0.9900"),  # no real market
+        _market("KXNFLGAME-26DEC27NENYJ", "NYJ", "0.5400", "0.5500"),
+    ])
+    day = date(2026, 12, 26)
+    assert kalshi.find(games, day, "WSH", "MIN") == pytest.approx(0.245 / 0.995)
+    assert kalshi.find(games, day + timedelta(days=1), "WSH", "MIN") is not None
+    assert kalshi.find(games, day - timedelta(days=60), "WSH", "MIN") is None
+    assert kalshi.find(games, day, "NE", "NYJ") is None
+
+
+def test_kalshi_beats_the_sportsbook_and_survives_an_outage(session, monkeypatch):
+    monkeypatch.setattr(public_picks, "fetch", lambda *_: (None, {}))
+    day = session.get(Game, "g1").kickoff.date()
+    monkeypatch.setattr(kalshi, "fetch", lambda: [(day, {"A1": 0.7, "H1": 0.3})])
+    games = optimal.refresh_market(session, 2026, 17)["games"]
+    assert (games["g1"]["p"], games["g1"]["p_source"]) == (0.7, "Kalshi")
+    assert (games["g2"]["p"], games["g2"]["p_source"]) == (0.6, "DraftKings")
+    monkeypatch.setattr(kalshi, "fetch", lambda: [])
+    assert optimal.refresh_market(session, 2026, 17, force=True)["games"]["g1"]["p"] == 0.7
 
 
 # ---------------------------------------------------------------------------

@@ -25,12 +25,12 @@
   const pct = (x, d) => `${(100 * x).toFixed(d || 0)}%`;
 
   /* What is already fixed for a game: something forced on Inputs, or the
-   * entered card once the game has started. */
+   * saved pick once the game has started. */
   function lockFor(g) {
     const o = g.override;
     if (!g.started) return { side: o.side, pts: o.pts };
     if (o.side && o.pts) return { side: o.side, pts: o.pts };
-    if (g.submitted) return g.submitted;
+    if (g.entered) return g.entered;
     return { dead: true };
   }
 
@@ -107,9 +107,9 @@
         if (share < 0.5) pick.append(' ', el('span', win < 0.5 ? 'underdog' : 'against public', 'chip chip--live'));
         if (!g.started && (x.lockSide != null || x.lockPts != null)) pick.append(' ', el('span', 'forced', 'chip chip--over'));
       }
-      const s = g.submitted;
+      const s = g.entered;
       if (s && !g.started && (SIDE[s.side] !== r.side[i] || s.pts !== r.pts[i])) {
-        pick.append(el('small', `entered: ${s.side === 'away' ? g.away : g.home} for ${s.pts}`, 'opt-was'));
+        pick.append(el('small', `my pick now: ${s.side === 'away' ? g.away : g.home} for ${s.pts}`, 'opt-was'));
       }
       const cost = r.flipCost[i];
       const worth = g.result || cost == null ? '–' : money(Math.max(0, cost));
@@ -128,12 +128,12 @@
         if (!input.games[i].dead) card[g.id] = { side: r.side[i] === 1 ? 'away' : 'home', pts: r.pts[i] };
       });
       try {
-        const response = await fetch(`/w/${data.week}/submitted`, {
+        const response = await fetch(`/w/${data.week}/entry`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ card }),
         });
         const body = await response.json();
         if (!body.ok) throw new Error(body.error);
-        button.textContent = 'Saved as our entered card';
+        button.textContent = 'Saved to My Picks';
       } catch (err) {
         button.disabled = false;
         $('submit-note').textContent = `Not saved. ${err.message}`;
@@ -151,10 +151,10 @@
     const missing = data.games.filter((g) => lockFor(g).dead);
     if (missing.length === data.games.length) return note('This week has already been played.');
     if (missing.length) {
-      note(`Started with no entered pick on record: ${missing.map((g) => `${g.away} @ ${g.home}`).join(', ')}. These count as zero for us until the pick is added.`, 'Add it', true);
+      note(`Started with no saved pick: ${missing.map((g) => `${g.away} @ ${g.home}`).join(', ')}. These count as zero for us until the pick is added.`, 'Add it', true);
     }
     const noOdds = data.games.filter((g) => !g.has_odds && !g.result && g.override.win == null);
-    if (noOdds.length) note(`No betting odds yet for ${noOdds.length} of ${data.games.length} games; their win chances are estimated from public picks.`);
+    if (noOdds.length) note(`No Kalshi or sportsbook price yet for ${noOdds.length} of ${data.games.length} games; their win chances are estimated from public picks.`);
     if (!data.source) note('No public pick data yet, so the field is estimated from the odds.');
 
     const input = toInput();
