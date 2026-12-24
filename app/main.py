@@ -315,6 +315,12 @@ def optimal_current(session: Session = Depends(get_session)):
     return RedirectResponse(f"/w/{week}/optimal", status_code=303)
 
 
+@app.get("/inputs")
+def inputs_current(session: Session = Depends(get_session)):
+    week = sync.current_week(session, settings.season)
+    return RedirectResponse(f"/w/{week}/inputs", status_code=303)
+
+
 @app.get("/w/{week}/optimal", response_class=HTMLResponse)
 def optimal_page(request: Request, week: int, session: Session = Depends(get_session)):
     return _optimal_page(request, session, week, "optimal.html")

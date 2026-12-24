@@ -24,22 +24,23 @@
 {% block content %}{% endblock %}
 </main>
 
-{% if player %}
-<nav class="nav">
+{# Always shown, so no page is a dead end. Pages without a week link to the
+   current one, and My Picks asks for a name first if there is none. #}
+{% set base = '/w/%s' % current_week if current_week else '' %}
+<nav class="nav" aria-label="Main">
   <div class="nav__in">
-    <a href="/w/{{ current_week }}/picks" class="{% if active == 'picks' %}is-on{% endif %}">
-      <span class="nav__icon">&#9998;</span>My Picks</a>
-    <a href="/w/{{ current_week }}/board" class="{% if active == 'board' %}is-on{% endif %}">
-      <span class="nav__icon">&#9707;</span>The Board</a>
-    <a href="/standings" class="{% if active == 'standings' %}is-on{% endif %}">
-      <span class="nav__icon">&#9733;</span>Standings</a>
-    <a href="/w/{{ current_week }}/optimal" class="{% if active == 'optimal' %}is-on{% endif %}">
-      <span class="nav__icon">&#9678;</span>Optimal</a>
-    <a href="/w/{{ current_week }}/inputs" class="{% if active == 'inputs' %}is-on{% endif %}">
-      <span class="nav__icon">&#9881;&#xFE0E;</span>Inputs</a>
+    {% for key, href, icon, label in [
+      ('picks', base ~ '/picks', '&#9998;&#xFE0E;', 'My Picks'),
+      ('board', base ~ '/board', '&#9707;', 'Board'),
+      ('standings', '/standings', '&#9733;&#xFE0E;', 'Standings'),
+      ('optimal', base ~ '/optimal', '&#9678;', 'Optimal'),
+      ('inputs', base ~ '/inputs', '&#9881;&#xFE0E;', 'Inputs'),
+    ] %}
+    <a href="{{ href }}"{% if active == key %} class="is-on" aria-current="page"{% endif %}>
+      <span class="nav__icon" aria-hidden="true">{{ icon|safe }}</span>{{ label }}</a>
+    {% endfor %}
   </div>
 </nav>
-{% endif %}
 
 {% block scripts %}{% endblock %}
 </body>
